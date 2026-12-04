@@ -16,11 +16,16 @@ def strip_html(html: str | None) -> str:
     """Strip HTML tags and clean up text for plain text output."""
     if not html:
         return ""
-    soup = BeautifulSoup(html, "html.parser")
-    text = soup.get_text(separator=" ")
-    # Clean up whitespace
-    text = " ".join(text.split())
-    return text.strip()
+    # BeautifulSoup checks for URL and filename warnings only on inputs up to 256 characters.
+    if (
+        type(html) is not str
+        or not html.isascii()
+        or "<" in html
+        or "&" in html
+        or (len(html) <= 256 and re.search(r"[/\\]|^https?:|\.[a-zA-Z]+$", html))
+    ):
+        html = BeautifulSoup(html, "html.parser").get_text(separator=" ")
+    return " ".join(html.split())
 
 
 def error(msg: str, code: str = "ERROR") -> str:
