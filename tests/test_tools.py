@@ -1584,6 +1584,25 @@ class TestStripHtml:
         assert strip_html("") == ""
         assert strip_html(None) == ""
 
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("  two  words\tand\na newline  ", "two words and a newline"),
+            ("map &amp; filter", "map & filter"),
+            ("café\u00a0au lait", "café au lait"),
+        ],
+    )
+    def test_strip_html_text(self, text, expected):
+        from mcp_nixos.server import strip_html
+
+        assert strip_html(text) == expected
+
+    def test_strip_html_unpaired_surrogate(self):
+        from mcp_nixos.server import strip_html
+
+        with pytest.raises(UnicodeEncodeError):
+            strip_html("name\ud800")
+
     def test_strip_html_spans(self):
         from mcp_nixos.server import strip_html
 
