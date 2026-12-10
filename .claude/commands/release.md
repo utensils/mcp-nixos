@@ -14,13 +14,14 @@ Releases are managed by Release Please. Do not edit the version, create a tag, o
 3. Merging that PR makes Release Please create the matching tag and GitHub Release.
 4. The resulting `release.published` event runs the existing trusted-publisher workflow, which publishes PyPI, Docker Hub, GHCR, and FlakeHub artifacts from that exact tag.
 5. `ci.yml` only validates builds; it does not publish rolling container images.
+6. Release Please needs the `RELEASE_PLEASE_TOKEN` secret; without it the release event does not trigger publishing.
 
 Version rules:
 
 - `fix:` produces a patch release.
 - `feat:` produces a minor release.
 - `fix!:`, `feat!:`, or a `BREAKING CHANGE:` footer produces a major release.
-- Non-user-facing `ci:`, `docs:`, `test:`, `refactor:`, `build:`, and `chore:` commits are hidden and do not cause a release by themselves.
+- `ci:`, `docs:`, `test:`, `refactor:`, `build:`, and `chore:` commits are hidden and do not cause a release by themselves.
 
 ## Release checklist
 
@@ -39,15 +40,13 @@ Confirm that:
 - `pyproject.toml` and `.release-please-manifest.json` contain the same version;
 - CI and review are green.
 
-For the first automated release, verify that the migration merge commit's one-time `Release-As: 3.0.0` footer was honored. This major bump is required because Intel macOS flake outputs were removed.
-
 ### 2. Merge the release PR
 
 ```bash
 gh pr merge <PR_NUMBER> --squash --delete-branch
 ```
 
-The `Release Please` workflow owns tag creation and the GitHub Release. Its authenticated release event starts the `Publish Package` workflow, which owns every publication job. Never create or move the release tag manually.
+The `Release Please` workflow creates the tag and GitHub Release; its release event starts `Publish Package`.
 
 ### 3. Watch publication
 

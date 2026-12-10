@@ -32,7 +32,7 @@ export default defineConfig({
       {
         property: 'og:description',
         content:
-          'MCP resources and tools for NixOS packages, options, Home Manager, and nix-darwin. Real answers, no hallucinations.',
+          'MCP tools for NixOS packages, options, Home Manager, and nix-darwin. Real answers, no hallucinations.',
       },
     ],
     ['meta', { property: 'og:image', content: `${siteUrl}/images/og-image.png` }],
@@ -71,6 +71,7 @@ export default defineConfig({
             { text: 'Docker', link: '/usage#option-3-docker' },
             { text: 'HTTP Transport', link: '/usage#option-4-http-transport' },
             { text: 'Pi Coding Agent', link: '/usage#option-5-pi-coding-agent' },
+            { text: 'Client Setup', link: '/usage#client-setup' },
           ],
         },
         {
@@ -78,14 +79,12 @@ export default defineConfig({
           items: [
             { text: 'nix — Unified Query', link: '/usage#the-nix-tool' },
             { text: 'nix_versions', link: '/usage#the-nix-versions-tool' },
-            { text: 'Binary Cache & NixHub', link: '/usage#binary-cache-nixhub' },
           ],
         },
         {
           text: 'Reference',
           items: [
             { text: 'Environment Variables', link: '/usage#environment-variables' },
-            { text: 'What Happens Next?', link: '/usage#what-happens-next' },
           ],
         },
       ],
@@ -95,7 +94,6 @@ export default defineConfig({
           items: [
             { text: 'Project Overview', link: '/about#project-overview' },
             { text: 'Architecture', link: '/about#architecture' },
-            { text: 'Features', link: '/about#features' },
             { text: 'What is MCP?', link: '/about#what-is-model-context-protocol' },
             { text: 'Authors', link: '/about#authors' },
             { text: 'Contributing', link: '/about#contributing' },
@@ -117,7 +115,7 @@ export default defineConfig({
     footer: {
       message:
         'Released under the MIT License. A <a href="https://utensils.io" target="_blank" rel="noopener">Utensils</a> creation.',
-      copyright: `© 2024–${new Date().getFullYear()} MCP-NixOS contributors.`,
+      copyright: `© 2025–${new Date().getFullYear()} MCP-NixOS contributors.`,
     },
 
     search: {
