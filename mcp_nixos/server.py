@@ -240,7 +240,11 @@ async def nix(
         "ls, read. Ignored by most other sources.",
     ] = "packages",
     channel: Annotated[str, "NixOS channel: unstable (default), stable, or a release like 25.05."] = "unstable",
-    limit: Annotated[int, "Max results, 1-100. For flake-inputs/store read: max lines, 1-2000 (default 500)."] = 20,
+    limit: Annotated[
+        int,
+        "Max results, 1-100. For flake-inputs read and store ls/read: max lines/entries, 1-2000; "
+        "the default (20) becomes 500.",
+    ] = 20,
     version: Annotated[str, "Only used by action=cache. Package version (default: latest)."] = "latest",
     system: Annotated[str, "Only used by action=cache. System arch e.g. x86_64-linux. Empty for all."] = "",
 ) -> str:

@@ -40,7 +40,8 @@ It exposes two tools:
 | `wiki.py`, `nixdev.py` | wiki.nixos.org, nix.dev |
 | `flakehub.py` | FlakeHub API |
 | `nixhub.py` | NixHub (search.devbox.sh) metadata, versions; cache.nixos.org narinfo for `cache` |
-| `flake_inputs.py`, `store.py` | Local `/nix/store` via `nix flake archive --json`; requires Nix |
+| `flake_inputs.py` | Local flake inputs via `nix flake archive --json`; needs the `nix` CLI |
+| `store.py` | Reads `/nix/store` paths directly; needs a local store, not the CLI |
 
 ## Rules
 
@@ -64,7 +65,7 @@ build / build-nix / build-docker
 docs-dev / docs-build # website
 ```
 
-Without Nix: `uv pip install -e ".[dev]"`, then `uv run mcp-nixos`.
+Without Nix: `uv sync --extra dev`, then `uv run mcp-nixos`.
 
 ### Testing
 
@@ -85,5 +86,5 @@ Without Nix: `uv pip install -e ".[dev]"`, then `uv run mcp-nixos`.
 ## Commits and releases
 
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`).
-- CI (`ci.yml`) runs on every PR: flake check, Nix build, dist build + twine, pip install test, Docker build, lint, typecheck, tests.
+- CI (`ci.yml`) runs on PRs to `main` (docs-only changes skipped via `paths-ignore`): flake check, Nix build, dist build + twine, pip install test, Docker build, lint, typecheck, tests.
 - Release Please opens a `release: vX.Y.Z` PR; merging it tags and publishes to PyPI, GHCR, Docker Hub, and FlakeHub. Use `/release`. Never bump versions or create tags by hand.

@@ -7,7 +7,7 @@ description: How to run MCP-NixOS in your MCP client of choice.
 
 ## Pick Your Poison
 
-Every option runs the same server; pick whichever matches the tools you already have.
+Pick whichever option matches the tools you already have.
 
 ::: tip No Nix Required
 It's just querying web APIs, so it runs on Windows, macOS, and Linux.
@@ -69,17 +69,24 @@ To track this repo instead, use the flake overlay:
 ```nix
 # flake.nix
 {
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.mcp-nixos.url = "github:utensils/mcp-nixos";
 
   outputs = { nixpkgs, mcp-nixos, ... }: {
-    nixpkgs.overlays = [ mcp-nixos.overlays.default ];
-    # pkgs.mcp-nixos is now available everywhere
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        ({ pkgs, ... }: {
+          nixpkgs.overlays = [ mcp-nixos.overlays.default ];
+          environment.systemPackages = [ pkgs.mcp-nixos ];  # home.packages in Home Manager
+        })
+      ];
+    };
   };
 }
 ```
 
-`overlays.default` adds only `pkgs.mcp-nixos`, which carries its own FastMCP 4 stack, so the rest of
-your Python package set is untouched. Add `overlays.fastmcp4` to also upgrade `python3Packages.fastmcp` set-wide.
+`overlays.default` adds only `pkgs.mcp-nixos`, which carries its own FastMCP 4 stack, so the rest of your Python package set is untouched. `overlays.fastmcp4` upgrades `python3Packages.fastmcp` set-wide, but it also replaces `python3Packages.mcp` 1.x with 2.x (a major API break), which can break other packages.
 
 </UsageOption>
 
@@ -106,7 +113,7 @@ Multi-arch (amd64 + arm64) images: `ghcr.io/utensils/mcp-nixos` and `utensils/mc
 
 <UsageOption title="For grown-up deployments" alt note="Defaults to 127.0.0.1:8000/mcp. Works with any MCP client that speaks HTTP.">
 
-One server instance for remote hosts or several clients. Settings are in [Environment Variables](#environment-variables).
+Serves Streamable HTTP, so one instance can serve remote hosts or several clients. Settings are in [Environment Variables](#environment-variables).
 
 ```bash
 # Start with defaults: http://127.0.0.1:8000/mcp
@@ -159,7 +166,7 @@ type resolution. Pi runs it either way.
 
 ## Client Setup {#client-setup}
 
-CLI one-liners and config file locations per client. Any client not listed takes the `mcpServers` JSON from Options 1–3.
+CLI one-liners and config file locations per client. Most other clients accept the `mcpServers` JSON from Options 1–3; check your client's docs for its config format.
 
 ### Claude Code & Claude Desktop {#client-claude}
 
@@ -271,7 +278,7 @@ nix(action="info", query="python", source="nixhub")   # license, homepage, store
 nix(action="cache", query="python", version="3.12.0", system="x86_64-linux")
 nix(action="stats", channel="stable")
 
-# Requires Nix locally
+# flake-inputs needs the nix CLI; store needs a local /nix/store
 nix(action="flake-inputs", type="list")
 nix(action="flake-inputs", type="read", query="nixpkgs:flake.nix")
 nix(action="store", type="ls", query="/nix/store/<hash>-<name>")

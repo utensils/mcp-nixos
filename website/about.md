@@ -31,10 +31,10 @@ catalogue-style sources (Home Manager, nix-darwin, Nixvim, NVF, Noogle, nix.dev)
 discovered channels are cached in memory for the life of the process.
 
 - **Two tools** — `nix` routes search / info / stats / browse / channels / flake-inputs /
-  cache / store across every source; `nix_versions` serves version history from NixHub.io.
+  cache / store across the sources; `nix_versions` serves version history from NixHub.io.
   See [the tools](/usage#the-tools).
 - **One module per source** under `mcp_nixos/sources/`: Elasticsearch for search.nixos.org,
-  HTML parsers for Home Manager, nix-darwin, and NVF docs, JSON APIs for the rest.
+  HTML parsers for Home Manager, nix-darwin, and NVF docs, JSON APIs and doc indexes for the rest.
 - **Plain-text output** — responses are formatted for LLMs, not as JSON or XML.
 
 ## What is Model Context Protocol? {#what-is-model-context-protocol}
@@ -109,7 +109,7 @@ entire thing would have been done in two days and would be 100% better.
 
 MCP-NixOS is open-source and welcomes contributions. Fork the repository, create a
 feature branch, and open a pull request against `main`. CI ([`ci.yml`](https://github.com/utensils/mcp-nixos/blob/main/.github/workflows/ci.yml))
-runs on every PR. Contributor guide: [AGENTS.md](https://github.com/utensils/mcp-nixos/blob/main/AGENTS.md).
+runs on PRs to `main`. Contributor guide: [AGENTS.md](https://github.com/utensils/mcp-nixos/blob/main/AGENTS.md).
 
 <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0;">
 

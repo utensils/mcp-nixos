@@ -37,16 +37,10 @@ Per-client config files, HTTP mode, and Pi setup: see [usage](https://mcp-nixos.
 ### HTTP transport
 
 ```bash
-MCP_NIXOS_TRANSPORT=http mcp-nixos   # serves http://127.0.0.1:8000/mcp
+MCP_NIXOS_TRANSPORT=http mcp-nixos   # Streamable HTTP at http://127.0.0.1:8000/mcp
 ```
 
-| Variable | Default |
-|----------|---------|
-| `MCP_NIXOS_TRANSPORT` | `stdio` (or `http`) |
-| `MCP_NIXOS_HOST` | `127.0.0.1` |
-| `MCP_NIXOS_PORT` | `8000` |
-| `MCP_NIXOS_PATH` | `/mcp` |
-| `MCP_NIXOS_STATELESS_HTTP` | unset (`1` disables per-client session state) |
+Host, port, path, and stateless mode: see [environment variables](https://mcp-nixos.io/usage#environment-variables).
 
 ## What It Covers
 
@@ -60,7 +54,7 @@ MCP_NIXOS_TRANSPORT=http mcp-nixos   # serves http://127.0.0.1:8000/mcp
 - **NixOS Wiki** and **nix.dev** docs
 - **Package versions** with nixpkgs commits via [NixHub.io](https://www.nixhub.io)
 - **Binary cache status** from cache.nixos.org
-- **Local flake inputs and store paths** (requires Nix)
+- **Local flake inputs** (needs the `nix` CLI) and **`/nix/store` paths** (needs a local store)
 
 ## The Tools
 
@@ -113,15 +107,26 @@ nix profile install github:utensils/mcp-nixos
 It's in [nixpkgs](https://search.nixos.org/packages?channel=unstable&show=mcp-nixos&query=mcp-nixos) as `pkgs.mcp-nixos`. To track this repo instead, add the flake overlay:
 
 ```nix
+# flake.nix
 {
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   inputs.mcp-nixos.url = "github:utensils/mcp-nixos";
-  # in a NixOS / Home Manager / nix-darwin module:
-  # nixpkgs.overlays = [ inputs.mcp-nixos.overlays.default ];
-  # environment.systemPackages = [ pkgs.mcp-nixos ];
+
+  outputs = { nixpkgs, mcp-nixos, ... }: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        ({ pkgs, ... }: {
+          nixpkgs.overlays = [ mcp-nixos.overlays.default ];
+          environment.systemPackages = [ pkgs.mcp-nixos ];  # home.packages in Home Manager
+        })
+      ];
+    };
+  };
 }
 ```
 
-`overlays.default` adds only `pkgs.mcp-nixos`, with its own FastMCP 4 stack. Add `overlays.fastmcp4` to also upgrade `python3Packages.fastmcp` set-wide.
+`overlays.default` adds only `pkgs.mcp-nixos`, which carries its own FastMCP 4 stack, so the rest of your Python package set is untouched. `overlays.fastmcp4` upgrades `python3Packages.fastmcp` set-wide, but it also replaces `python3Packages.mcp` 1.x with 2.x (a major API break), which can break other packages.
 
 ## Development
 
