@@ -64,6 +64,10 @@ class ChannelCache:
         # are what channel resolution needs, counts are display-only. A partial
         # `_count` failure must not shrink the set of channels we can resolve.
         self.alias_names: list[str] | None = None
+        # Backing index name per alias (e.g. `latest-53-nixos-unstable` ->
+        # `nixos-53-unstable-<40-hex-sha>`), which carries the exact indexed
+        # nixpkgs commit SHA.
+        self.alias_targets: dict[str, str] = {}
         # Highest-generation flake alias seen by the last successful probe.
         self.flake_index: str | None = None
         # Aliases whose `_count` came back 200 with zero documents. Hydra
@@ -95,6 +99,7 @@ class ChannelCache:
             return
         self._rollover_at = None
         self.alias_names = None
+        self.alias_targets = {}
         self.flake_index = None
         self.available_channels = None
         self.resolved_channels = None
@@ -189,7 +194,19 @@ class ChannelCache:
         except Exception:
             return []
 
-        names = [str(entry.get("alias", "")) for entry in entries if isinstance(entry, dict)]
+        names: list[str] = []
+        targets: dict[str, str] = {}
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            alias = str(entry.get("alias", ""))
+            if not alias:
+                continue
+            names.append(alias)
+            backing_index = entry.get("index")
+            if isinstance(backing_index, str) and backing_index:
+                targets[alias] = backing_index
+        self.alias_targets = targets
         # Record the flake alias from the same response so flake queries do
         # not need a probe of their own.
         flake_aliases = [(int(m.group(1)), name) for name in names if (m := self._FLAKE_ALIAS_RE.match(name))]

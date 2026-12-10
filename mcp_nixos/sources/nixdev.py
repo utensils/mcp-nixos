@@ -46,9 +46,12 @@ def _search_nixdev(query: str, limit: int) -> str:
 
         for term in query_terms:
             # Exact and stem-prefix hits are direct dict lookups on the term and
-            # each of its prefixes of at least _MIN_STEM_LEN characters, so they
-            # cost O(len(term)) rather than a scan of the whole index.
-            stems = {term} | {term[:k] for k in range(_MIN_STEM_LEN, len(term))}
+            # each of its prefixes of at least max(_MIN_STEM_LEN, len // 2)
+            # characters — long enough to match Porter stems ("derivation" ->
+            # "deriv", "getting" -> "get") without matching unrelated short
+            # prefixes ("nonsensezz" -> "non").
+            min_stem = max(_MIN_STEM_LEN, len(term) // 2)
+            stems = {term} | {term[:k] for k in range(min_stem, len(term))}
             for stem_index, exact_weight, partial_weight in ((terms, 2, 1), (titleterms, 5, 0)):
                 matched = {stem for stem in stems if stem in stem_index}
                 for stem in matched:

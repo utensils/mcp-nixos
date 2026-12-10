@@ -666,7 +666,10 @@ class TestChannelRevisions:
             fake_response = MagicMock()
             fake_response.status_code = 200
             fake_response.json.return_value = {"sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
-            with patch("mcp_nixos.sources.base.requests.get", return_value=fake_response) as mock_get:
+            with (
+                patch.dict(base_mod.channel_cache.alias_targets, {}, clear=True),
+                patch("mcp_nixos.sources.base.requests.get", return_value=fake_response) as mock_get,
+            ):
                 rev, source = base_mod._channel_revision(
                     "25.11", "latest-46-nixos-25.11", {"25.11": "latest-46-nixos-25.11"}
                 )
@@ -694,7 +697,10 @@ class TestChannelRevisions:
             fake_response = MagicMock()
             fake_response.status_code = 200
             fake_response.json.side_effect = ValueError("not json")
-            with patch("mcp_nixos.sources.base.requests.get", return_value=fake_response):
+            with (
+                patch.dict(base_mod.channel_cache.alias_targets, {}, clear=True),
+                patch("mcp_nixos.sources.base.requests.get", return_value=fake_response),
+            ):
                 rev, source = base_mod._channel_revision(
                     "25.11", "latest-46-nixos-25.11", {"25.11": "latest-46-nixos-25.11"}
                 )
@@ -714,7 +720,10 @@ class TestChannelRevisions:
         base_mod._BRANCH_REVS.clear()
         base_mod._BRANCH_REVS["nixos-25.11"] = ("cccccccccccccccccccccccccccccccccccccccc", time.monotonic())
         try:
-            with patch("mcp_nixos.sources.base.requests.get") as mock_get:
+            with (
+                patch.dict(base_mod.channel_cache.alias_targets, {}, clear=True),
+                patch("mcp_nixos.sources.base.requests.get") as mock_get,
+            ):
                 rev, source = base_mod._channel_revision(
                     "25.11", "latest-46-nixos-25.11", {"25.11": "latest-46-nixos-25.11"}
                 )

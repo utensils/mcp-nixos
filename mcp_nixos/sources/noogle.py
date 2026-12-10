@@ -89,16 +89,43 @@ def _get_noogle_description(doc: dict[str, Any]) -> str:
     return ""
 
 
+def _noogle_category(path: str) -> str:
+    """Group a Noogle function path into its module category.
+
+    Three-or-more-segment paths like ``lib.strings.concatStrings`` group under
+    their two-segment module (``lib.strings``), while two-segment top-level
+    paths like ``builtins.map`` or ``pkgs.writeShellApplication`` group under
+    their namespace (``builtins``, ``pkgs``) rather than creating one category
+    per function.
+    """
+    parts = path.split(".")
+    if len(parts) >= 3:
+        return ".".join(parts[:2])
+    return parts[0]
+
+
 def _get_noogle_definition(doc: dict[str, Any]) -> str:
     """Extract the Nix source definition expression from a Noogle document.
 
-    Prefers ``meta.lambda_expr`` (the actual function body, even when the
-    attribute is an ``inherit`` or alias) and falls back to ``meta.attr_expr``.
+    For partially applied functions (``meta.count_applied > 0``), ``attr_expr``
+    shows the actual binding (e.g. ``buildMix = callPackage ./build-mix.nix { };``)
+    whereas ``lambda_expr`` points to the underlying generic wrapper. Otherwise
+    prefer ``lambda_expr`` (the real function body, even for ``inherit`` aliases)
+    and fall back to ``attr_expr``.
     """
     meta = doc.get("meta")
     if not isinstance(meta, dict):
         return ""
-    for key in ("lambda_expr", "attr_expr"):
+    count_applied = meta.get("count_applied")
+    keys = (
+        ("attr_expr", "lambda_expr")
+        if isinstance(count_applied, int) and count_applied > 0
+        else (
+            "lambda_expr",
+            "attr_expr",
+        )
+    )
+    for key in keys:
         expr = meta.get(key)
         if isinstance(expr, str) and expr.strip():
             return expr.strip()
@@ -112,13 +139,13 @@ def _get_noogle_source_position(doc: dict[str, Any]) -> tuple[str, int | None]:
 
     candidates: list[Any] = []
     if isinstance(meta, dict):
-        candidates.extend(
-            [
-                meta.get("position"),
-                meta.get("lambda_position"),
-                meta.get("attr_position"),
-            ]
+        count_applied = meta.get("count_applied")
+        pos_keys = (
+            ("attr_position", "lambda_position")
+            if isinstance(count_applied, int) and count_applied > 0
+            else ("lambda_position", "attr_position")
         )
+        candidates.extend([meta.get("position"), *(meta.get(k) for k in pos_keys)])
         content_meta = meta.get("content_meta")
         if isinstance(content_meta, dict):
             candidates.append(content_meta.get("position"))
@@ -332,10 +359,7 @@ def _stats_noogle() -> str:
 
         for doc in data:
             path = _get_noogle_function_path(doc)
-            if "." in path:
-                cat = ".".join(path.split(".")[:2])  # e.g., "lib.strings"
-            else:
-                cat = path
+            cat = _noogle_category(path)
 
             categories[cat] = categories.get(cat, 0) + 1
 
@@ -378,10 +402,7 @@ def _browse_noogle_options(prefix: str) -> str:
             categories: dict[str, int] = {}
             for doc in data:
                 path = _get_noogle_function_path(doc)
-                if "." in path:
-                    cat = ".".join(path.split(".")[:2])  # e.g., "lib.strings"
-                else:
-                    cat = path
+                cat = _noogle_category(path)
                 categories[cat] = categories.get(cat, 0) + 1
 
             sorted_cats = sorted(categories.items(), key=lambda x: (-x[1], x[0]))

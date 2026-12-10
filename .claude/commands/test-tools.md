@@ -27,7 +27,7 @@ SEARCH:
 - action=search, source=nixos, type=options, query=nginx (expect services.nginx.enable and other services.nginx.* options in the TOP results, ranked above third-party services.*.nginx options)
 - action=search, source=nixos, type=programs, query=vim, limit=3 (expect packages providing exact `vim` binary)
 - action=search, source=nixos, type=programs, query=rg, limit=3 (expect `ripgrep`)
-- action=search, source=nixos, type=programs, query=python3, limit=5 (expect 5 results, not fewer due to post-filtering)
+- action=search, source=nixos, type=programs, query=python3, limit=5 (expect 5 results with distinct package attribute names like python313/python312, not identical `python3` rows)
 - action=search, source=nixos, channel=stable, query=firefox, limit=3
 - action=search, source=nixos, query=xyznonexistent12345 (expect "No packages found")
 
@@ -49,7 +49,7 @@ STATS:
 - action=stats, source=nixos
 
 CHANNELS:
-- action=channels
+- action=channels (expect "Revision (indexed):" with 40-char commit SHA for live channels)
 
 Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
@@ -66,7 +66,8 @@ HOME-MANAGER SEARCH:
 - action=search, source=home-manager, query=programs.git.enable (expect exact match ranked first)
 
 HOME-MANAGER INFO:
-- action=info, source=home-manager, query=programs.git.enable
+- action=info, source=home-manager, query=programs.git.enable (expect full Description, Type, Default, and Example)
+- action=info, source=home-manager, query=programs.nvchecker.settings.__config__ (expect canonical `__config__` name and full non-truncated Description > 200 chars)
 
 HOME-MANAGER STATS:
 - action=stats, source=home-manager (expect Total options > 5,000)
@@ -79,10 +80,11 @@ DARWIN SEARCH:
 - action=search, source=darwin, query=dock (expect system.defaults.dock.* in the TOP results - ranking regression, issue #190)
 
 DARWIN INFO:
-- action=info, source=darwin, query=system.defaults.dock.autohide
+- action=info, source=darwin, query=system.defaults.dock.autohide (expect Description, Type, and Default)
+- action=info, source=darwin, query=homebrew.brews (expect multi-paragraph Description, Default, and Example)
 
 DARWIN STATS:
-- action=stats, source=darwin
+- action=stats, source=darwin (expect valid option count without nested description values like Background/Standard)
 
 DARWIN OPTIONS:
 - action=options, source=darwin, query=system
@@ -167,17 +169,17 @@ NVF BROWSE:
 
 WIKI SEARCH:
 - action=search, source=wiki, query=nvidia (expect primary "NVIDIA" article with clean prose snippet, NOT "#REDIRECT [[NVIDIA]]" stubs)
-- action=search, source=wiki, query=installation, limit=5
+- action=search, source=wiki, query=installation, limit=5 (expect no redirect stubs like "Package installation" and no literal `<!--T:4-->` markers)
 - action=search, source=wiki, query=flakes, limit=10 (expect "Flakes" without translated "/zh", "/fr", "/en" subpages and without raw template-param wikitext like "subsection=")
 - action=search, source=wiki, query=home-manager, limit=5
 - action=search, source=wiki, query=gaming, limit=5
 - action=search, source=wiki, query=xyznonexistent12345, limit=5 (expect "No wiki articles found")
-- action=search, source=wiki, query=NixOS, limit=1
+- action=search, source=wiki, query=NixOS, limit=1 (expect clean snippet with no broken `[[` link fragments or literal `&mdash;`)
 
 WIKI INFO:
 - action=info, source=wiki, query=Flakes
 - action=info, source=wiki, query=Nvidia
-- action=info, source=wiki, query=NixOS
+- action=info, source=wiki, query=NixOS (expect clean intro with no literal `<tvar` or `</tvar>` tags)
 - action=info, source=wiki, query=Home Manager
 - action=info, source=wiki, query=NonExistentPageXYZ123 (expect NOT_FOUND)
 
@@ -219,10 +221,10 @@ INFO:
 - action=info, source=noogle, query=lib.mapAttrs (alias lookup)
 
 STATS:
-- action=stats, source=noogle
+- action=stats, source=noogle (expect real module category count < 150, NOT ~900 single-function categories)
 
 OPTIONS:
-- action=options, source=noogle (list all categories)
+- action=options, source=noogle (list all categories; expect grouped namespaces like `builtins`, `pkgs`, `lib.strings`, NOT individual functions like `builtins.map`)
 - action=options, source=noogle, query=lib.strings
 - action=options, source=noogle, query=lib.attrsets
 - action=options, source=noogle, query=lib.lists
@@ -251,6 +253,7 @@ NIX-DEV SEARCH:
 - action=search, source=nix-dev, query=language, limit=5
 - action=search, source=nix-dev, query=best practices, limit=5
 - action=search, source=nix-dev, query=xyznonexistent12345, limit=5 (expect "No nix.dev documentation found")
+- action=search, source=nix-dev, query=nonsensezz, limit=5 (expect "No nix.dev documentation found" — short 3-char stem "non" must not match)
 - action=search, source=nix-dev, query=nix, limit=1
 - action=search, source=nix-dev, query=getting started, limit=20
 
@@ -275,7 +278,7 @@ NIXHUB INFO:
 - action=info, source=nixhub, query=ripgrep (expect license, homepage, programs, store paths)
 - action=info, source=nixhub, query=python
 - action=info, source=nixhub, query=nodejs
-- action=info, source=nixhub, query=hello
+- action=info, source=nixhub, query=hello (expect Platforms list consistent with every system shown in Store Paths)
 - action=info, source=nixhub, query=git
 - action=info, source=nixhub, query=nonexistent-package-xyz (expect NOT_FOUND)
 
@@ -320,6 +323,7 @@ COMBINED:
 
 ERRORS:
 - action=cache, query= (expect "Package name required")
+- action=cache, query=hello, version=99.99.99 (expect NOT_FOUND mentioning version '99.99.99', not claiming package 'hello' does not exist)
 - action=cache, query=nonexistent-package-xyz-123 (expect NOT_FOUND)
 
 OUTPUT VERIFICATION:

@@ -277,5 +277,92 @@ class TestDocbookTypeParsing:
                 "name": "system.defaults.dock.autohide",
                 "description": "Whether to automatically hide and show the dock. The default is false.",
                 "type": "null or boolean",
+                "default": "null",
             }
         ]
+
+    def test_ignores_nested_dt_values_inside_option_descriptions(self):
+        """nix-darwin descriptions contain nested <dl>/<dt> enum lists (Background, Standard)."""
+        from unittest.mock import Mock
+
+        from mcp_nixos.utils import parse_html_options
+
+        html = """
+        <html><body><dl class="variablelist">
+          <dt><span class="term"><a id="opt-launchd.agents._name_.serviceConfig.ProcessType"></a>
+            <code class="option">launchd.agents.&lt;name&gt;.serviceConfig.ProcessType</code></span></dt>
+          <dd>
+            <p>Describes the intended purpose of the job.</p>
+            <p>Supported values include:</p>
+            <dl class="variablelist">
+              <dt><span class="term">Background</span></dt>
+              <dd><p>Background jobs.</p></dd>
+              <dt><span class="term">Standard</span></dt>
+              <dd><p>Standard jobs.</p></dd>
+            </dl>
+            <p><span class="emphasis"><em>Type:</em></span> null or string</p>
+            <p><span class="emphasis"><em>Default:</em></span></p>
+            <pre><code>null</code></pre>
+            <p><span class="emphasis"><em>Example:</em></span></p>
+            <pre><code>"Background"</code></pre>
+          </dd>
+        </dl></body></html>
+        """
+        resp = Mock(content=html.encode(), raise_for_status=Mock())
+        with patch("mcp_nixos.utils.requests.get", return_value=resp):
+            options = parse_html_options("https://nix-darwin.github.io/nix-darwin/manual/index.html", limit=None)
+
+        assert [o["name"] for o in options] == ["launchd.agents.<name>.serviceConfig.ProcessType"]
+        assert "Supported values include:" in options[0]["description"]
+        assert "- Background: Background jobs." in options[0]["description"]
+        assert "- Standard: Standard jobs." in options[0]["description"]
+        assert options[0]["default"] == "null"
+        assert options[0]["example"] == '"Background"'
+
+    def test_home_manager_reconstructs_dunder_option_names_and_full_descriptions(self):
+        """mdBook turns __config__ into <strong>config</strong> and descriptions must not be cut at 200 chars."""
+        from unittest.mock import Mock
+
+        from mcp_nixos.utils import parse_html_options
+
+        long_para = "A" * 260
+        opt_id = "opt-programs.nvchecker.settings.__config__.newver"
+        heading_text = "programs.nvchecker.settings.<strong>config</strong>.newver"
+        html = f"""
+        <html><body>
+        <h2 id="{opt_id}">
+          <a class="header" href="#{opt_id}">{heading_text}</a>
+        </h2>
+        <p>{long_para}</p>
+        <p>Second paragraph with <code>nil</code>.</p>
+        <p><em>Type:</em> null or string</p>
+        <p><em>Default:</em></p>
+        <pre><code>null</code></pre>
+        <p><em>Example:</em></p>
+        <pre><code>"new_ver.json"</code></pre>
+        </body></html>
+        """
+        resp = Mock(content=html.encode(), raise_for_status=Mock())
+        with patch("mcp_nixos.utils.requests.get", return_value=resp):
+            options = parse_html_options("https://nix-community.github.io/home-manager/options.xhtml", limit=None)
+
+        assert options == [
+            {
+                "name": "programs.nvchecker.settings.__config__.newver",
+                "description": f"{long_para}\n\nSecond paragraph with nil.",
+                "type": "null or string",
+                "default": "null",
+                "example": '"new_ver.json"',
+            }
+        ]
+
+        # Info preserves full description + Default/Example; search truncates with ellipsis.
+        cache = make_cache(options)
+        info = _info_html_options(cache, "programs.nvchecker.settings.__config__.newver")
+        assert long_para in info
+        assert "Second paragraph with nil." in info
+        assert "Default: null" in info
+        assert 'Example: "new_ver.json"' in info
+
+        search = _search_html_options(cache, "newver", 5)
+        assert ("A" * 200) + "..." in search

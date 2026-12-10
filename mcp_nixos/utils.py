@@ -68,46 +68,133 @@ def score_option_match(name: str, description: str, query: str) -> int:
     return 0
 
 
+def _extract_heading_option_name(node: Tag) -> str:
+    """Extract an option name from an mdBook heading without corrupting `__x__`.
+
+    mdBook renders markdown emphasis inside option names (turning `__config__`
+    into `<strong>config</strong>` and `_foo_` into `<em>foo</em>`). Rebuilding
+    those wrappers recovers the canonical option name while keeping rendered
+    `<name>` placeholders intact.
+    """
+    parts: list[str] = []
+    for child in node.children:
+        if isinstance(child, Tag):
+            inner = _extract_heading_option_name(child)
+            if child.name == "strong":
+                parts.append(f"__{inner}__")
+            elif child.name == "em":
+                parts.append(f"_{inner}_")
+            else:
+                parts.append(inner)
+        else:
+            parts.append(str(child))
+    return "".join(parts).strip()
+
+
+def _extract_inline_text(tag: Tag) -> str:
+    """Extract readable inline text from a paragraph without splitting around <code>."""
+    return " ".join(tag.get_text("").replace("\xa0", " ").split())
+
+
+def _extract_code_block_text(tag: Tag) -> str:
+    """Extract code block text preserving newlines and indentation."""
+    raw = tag.get_text("").replace("\xa0", " ")
+    return "\n".join(line.rstrip() for line in raw.splitlines()).strip("\n")
+
+
+def _extract_option_fields(elements: list[Tag]) -> dict[str, str]:
+    """Extract full description, type, default, and example from option body elements."""
+    description_parts: list[str] = []
+    type_info = ""
+    default_info = ""
+    example_info = ""
+    section = "description"
+
+    for elem in elements:
+        if elem.name == "p":
+            label_tag = elem.find("em")
+            label_text = label_tag.get_text(" ", strip=True) if isinstance(label_tag, Tag) else ""
+            full_text = _extract_inline_text(elem)
+
+            if label_text == "Type:" or full_text.startswith("Type:"):
+                section = "type"
+                type_info = full_text.removeprefix("Type:").strip()
+            elif label_text == "Default:" or full_text.startswith("Default:"):
+                section = "default"
+                inline = full_text.removeprefix("Default:").strip()
+                if inline:
+                    default_info = inline
+            elif label_text == "Example:" or full_text.startswith("Example:"):
+                section = "example"
+                inline = full_text.removeprefix("Example:").strip()
+                if inline:
+                    example_info = inline
+            elif label_text in {"Declared by:", "Defined by:"} or full_text.startswith(("Declared by:", "Defined by:")):
+                section = "declared"
+            elif section == "description" and full_text:
+                description_parts.append(full_text)
+        elif elem.name == "pre":
+            code_text = _extract_code_block_text(elem)
+            if not code_text:
+                continue
+            if section == "default" and not default_info:
+                default_info = code_text
+            elif section == "example" and not example_info:
+                example_info = code_text
+            elif section == "description":
+                description_parts.append(code_text)
+        elif elem.name == "dl" and section == "description":
+            items: list[str] = []
+            for dt in elem.find_all("dt", recursive=False):
+                term = _extract_inline_text(dt)
+                dd = dt.find_next_sibling("dd")
+                detail = _extract_inline_text(dd) if isinstance(dd, Tag) else ""
+                if term and detail:
+                    items.append(f"- {term}: {detail}")
+                elif term:
+                    items.append(f"- {term}")
+            if items:
+                description_parts.append("\n".join(items))
+        elif elem.name in {"ul", "ol"} and section == "description":
+            items = [f"- {text}" for li in elem.find_all("li", recursive=False) if (text := _extract_inline_text(li))]
+            if items:
+                description_parts.append("\n".join(items))
+        elif elem.name == "span" and "term" in (elem.get("class") or []) and "Type:" in elem.get_text():
+            section = "type"
+            type_info = _extract_inline_text(elem).removeprefix("Type:").strip()
+
+    fields: dict[str, str] = {
+        "description": "\n\n".join(description_parts),
+        "type": type_info,
+    }
+    if default_info:
+        fields["default"] = default_info
+    if example_info:
+        fields["example"] = example_info
+    return fields
+
+
 def _parse_home_manager_mdbook(soup: BeautifulSoup, query: str, prefix: str, limit: int | None) -> list[dict[str, str]]:
     """Parse options from an mdBook-style document (Home Manager docs)."""
     options: list[dict[str, str]] = []
 
     for heading in soup.select('h2[id^="opt-"]'):
         anchor = heading.find("a", class_="header")
-        name = anchor.get_text(" ", strip=True) if isinstance(anchor, Tag) else heading.get_text(" ", strip=True)
+        target = anchor if isinstance(anchor, Tag) else heading
+        name = _extract_heading_option_name(target)
         if not name or not _option_matches(name, query, prefix):
             continue
 
-        description_parts: list[str] = []
-        type_info = ""
-        metadata_started = False
-
+        body_elements: list[Tag] = []
         for sibling in heading.next_siblings:
             if not isinstance(sibling, Tag):
                 continue
             if sibling.name in {"h1", "h2"}:
                 break
-            if sibling.name != "p":
-                continue
+            body_elements.append(sibling)
 
-            label = sibling.find("em")
-            label_text = label.get_text(" ", strip=True) if isinstance(label, Tag) else ""
-            if label_text == "Type:":
-                metadata_started = True
-                type_info = sibling.get_text(" ", strip=True).removeprefix("Type:").strip()
-            elif label_text in {"Default:", "Example:", "Declared by:"}:
-                metadata_started = True
-            elif not metadata_started:
-                description_parts.append(sibling.get_text(" ", strip=True))
-
-        description = " ".join(description_parts)
-        options.append(
-            {
-                "name": name,
-                "description": description[:200] if len(description) > 200 else description,
-                "type": type_info,
-            }
-        )
+        option: dict[str, str] = {"name": name, **_extract_option_fields(body_elements)}
+        options.append(option)
         if limit is not None and len(options) >= limit:
             break
 
@@ -127,14 +214,24 @@ def parse_html_options(url: str, query: str = "", prefix: str = "", limit: int |
             return _parse_home_manager_mdbook(soup, query, prefix, limit)
 
         options: list[dict[str, str]] = []
+        has_opt_anchors = soup.select_one('dt a[id^="opt-"]') is not None
         dts = soup.find_all("dt")
 
         for dt in dts:
+            # Skip nested <dl>/<dt> lists inside an option's <dd> description
+            # (e.g. nix-darwin enum value descriptions like Background/Standard).
+            if dt.find_parent("dd") is not None:
+                continue
+
+            opt_anchor = dt.find("a", id=re.compile(r"^opt-"))
+            if has_opt_anchors and opt_anchor is None:
+                continue
+
             name = ""
             if "home-manager" in url:
                 anchor = dt.find("a", id=True)
                 if anchor:
-                    anchor_id = anchor.get("id", "")
+                    anchor_id = str(anchor.get("id", ""))
                     if anchor_id.startswith("opt-"):
                         name = anchor_id[4:]
                         name = name.replace("_name_", "<name>")
@@ -154,34 +251,17 @@ def parse_html_options(url: str, query: str = "", prefix: str = "", limit: int |
 
             dd = dt.find_next_sibling("dd")
             if dd:
-                desc_elem = dd.find("p")
-                if desc_elem:
-                    description = desc_elem.get_text(strip=True)
-                else:
+                direct_tags = [child for child in dd.children if isinstance(child, Tag)]
+                fields = _extract_option_fields(direct_tags)
+                if not fields["description"]:
                     text = dd.get_text(strip=True)
-                    description = text.split("\n")[0] if text else ""
+                    fields["description"] = text.split("\n")[0] if text else ""
+                if not fields["type"]:
+                    type_elem = dd.find("span", class_="term")
+                    if type_elem and "Type:" in type_elem.get_text():
+                        fields["type"] = _extract_inline_text(type_elem).removeprefix("Type:").strip()
 
-                type_info = ""
-                type_elem = dd.find("span", class_="term")
-                if type_elem and "Type:" in type_elem.get_text():
-                    type_info = type_elem.get_text(strip=True).replace("Type:", "").strip()
-                else:
-                    # DocBook (nix-darwin): `<p><em>Type:</em> null or boolean</p>`.
-                    # Read the whole paragraph; the label and value are split
-                    # across elements and whitespace, so a line-based cut fails.
-                    for para in dd.find_all("p"):
-                        para_text = " ".join(para.get_text(" ").split())
-                        if para_text.startswith("Type:"):
-                            type_info = para_text[len("Type:") :].strip()
-                            break
-
-                options.append(
-                    {
-                        "name": name,
-                        "description": description[:200] if len(description) > 200 else description,
-                        "type": type_info,
-                    }
-                )
+                options.append({"name": name, **fields})
                 if limit is not None and len(options) >= limit:
                     break
         return options
