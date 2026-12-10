@@ -335,10 +335,12 @@ def _search_nixos(query: str, search_type: str, limit: int, channel: str) -> str
             else:  # programs
                 programs = src.get("package_programs", [])
                 pkg_name = src.get("package_pname", "")
+                attr_name = src.get("package_attr_name", "")
+                display_pkg = attr_name or pkg_name
                 query_lower = query.lower()
                 matched_programs = [p for p in programs if p.lower() == query_lower]
                 for prog in matched_programs:
-                    results.append(f"* {prog} (provided by {pkg_name})")
+                    results.append(f"* {prog} (provided by {display_pkg})")
                     results.append("")
                     shown += 1
         if not shown:

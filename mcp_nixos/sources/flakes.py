@@ -44,7 +44,7 @@ def _search_flakes(query: str, limit: int) -> str:
             hits = data.get("hits", {}).get("hits", [])
             total = data.get("hits", {}).get("total", {}).get("value", 0)
         except requests.HTTPError as e:
-            if e.response and e.response.status_code == 404:
+            if e.response is not None and e.response.status_code == 404:
                 return error("Flake indices not found. Flake search may be temporarily unavailable.")
             raise
 
@@ -102,13 +102,14 @@ def _search_flakes(query: str, limit: int) -> str:
                 if attr_name:
                     flakes[flake_name]["packages"].add(attr_name)
 
+        shown_flakes = list(flakes.values())[:limit]
         results = []
-        if total > len(flakes):
-            results.append(f"Found {total:,} matches ({len(flakes)} unique flakes) for '{query}':\n")
+        if total > len(shown_flakes):
+            results.append(f"Found {total:,} matches ({len(shown_flakes)} unique flakes) for '{query}':\n")
         else:
-            results.append(f"Found {len(flakes)} flakes matching '{query}':\n")
+            results.append(f"Found {len(shown_flakes)} flakes matching '{query}':\n")
 
-        for flake in flakes.values():
+        for flake in shown_flakes:
             results.append(f"* {flake['name']}")
             if flake.get("owner") and flake.get("repo"):
                 results.append(f"  Repository: {flake['owner']}/{flake['repo']}")

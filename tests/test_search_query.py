@@ -280,6 +280,27 @@ class TestResultCount:
         result = self._search_programs([self._program_hit(["nvim"], "neovim")])
         assert result == "No programs found matching 'vim'"
 
+    def test_program_search_uses_attr_name_to_distinguish_providers(self):
+        hits = [
+            {
+                "_source": {
+                    "package_programs": ["python3"],
+                    "package_pname": "python3",
+                    "package_attr_name": "python313",
+                }
+            },
+            {
+                "_source": {
+                    "package_programs": ["python3"],
+                    "package_pname": "python3",
+                    "package_attr_name": "python312",
+                }
+            },
+        ]
+        result = self._search_programs(hits, query="python3")
+        assert "* python3 (provided by python313)" in result
+        assert "* python3 (provided by python312)" in result
+
     def test_package_count_matches_rendered_entries(self):
         hits = [
             {"_source": {"package_pname": "firefox", "package_attr_name": "firefox", "package_pversion": "1"}},

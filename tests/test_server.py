@@ -174,6 +174,7 @@ class TestParseHtmlOptions:
                 "name": "programs.git.enable",
                 "description": "Whether to enable Git.",
                 "type": "boolean",
+                "default": "false",
             },
             {
                 "name": "accounts.email.accounts.<name>.primary",
@@ -660,6 +661,30 @@ class TestChannelCache:
         resolved = cache.get_resolved()
         assert resolved == {"unstable": "latest-48-nixos-unstable"}
 
+    def test_list_aliases_records_backing_index_for_indexed_commit(self):
+        """`_cat/aliases` backing index carries the indexed commit SHA."""
+        from mcp_nixos.sources.base import _channel_revision
+
+        sha = "f13cc2263db2091fb4650f8029eb334455cbde33"
+        mock_resp = Mock(status_code=200)
+        mock_resp.json.return_value = [
+            {"alias": "latest-53-nixos-unstable", "index": f"nixos-53-unstable-{sha}"},
+        ]
+        cache = ChannelCache()
+        with patch("mcp_nixos.caches.requests.get", return_value=mock_resp):
+            aliases = cache._list_aliases()
+
+        assert aliases == ["latest-53-nixos-unstable"]
+        assert cache.alias_targets["latest-53-nixos-unstable"] == f"nixos-53-unstable-{sha}"
+
+        with patch("mcp_nixos.sources.base.channel_cache", cache):
+            rev, source = _channel_revision(
+                "unstable",
+                "latest-53-nixos-unstable",
+                {"unstable": "latest-53-nixos-unstable"},
+            )
+        assert (rev, source) == (sha, "indexed")
+
 
 @pytest.mark.unit
 class TestChannelValidation:
@@ -1025,6 +1050,15 @@ class TestNixDevFunctions:
 
         # Stems shorter than the minimum never match by prefix ("1m" vs "1mb").
         assert "No nix.dev documentation found" in _search_nixdev("1mb", 10)
+
+        # Nonsense words sharing only a short 3-char prefix ("non" vs "nonsensezz") must not match.
+        nixdev_cache.index = {
+            "docnames": ["guides/other"],
+            "titles": ["Other"],
+            "terms": {"non": [0], "deriv": [0]},
+            "titleterms": {},
+        }
+        assert "No nix.dev documentation found" in _search_nixdev("nonsensezz", 10)
 
     @patch("mcp_nixos.caches.requests.get")
     def test_search_nixdev_partial_matches_rank_below_exact(self, mock_get):
@@ -1769,6 +1803,110 @@ class TestNoogleFunctions:
         result = _search_noogle("builtins.mapAttrs", 10)
         assert "lib.attrsets.mapAttrs" in result
         assert "builtins.mapAttrs" in result
+
+    @patch("mcp_nixos.caches.requests.get")
+    def test_noogle_categories_group_two_segment_namespaces_and_partial_applications(self, mock_get):
+        """Two-segment paths like builtins.map group under builtins; partial applications use attr_expr."""
+        from mcp_nixos.server import _browse_noogle_options, _info_noogle, _stats_noogle, noogle_cache
+
+        mock_resp = Mock()
+        mock_resp.json.return_value = {
+            "data": [
+                {"meta": {"path": ["builtins", "map"]}, "content": {}},
+                {"meta": {"path": ["builtins", "filter"]}, "content": {}},
+                {
+                    "meta": {
+                        "path": ["pkgs", "beamPackages", "buildMix"],
+                        "count_applied": 1,
+                        "attr_expr": "buildMix = callPackage ./build-mix.nix { };",
+                        "lambda_expr": "fpargs: transformDrv (constructDrv ...)",
+                    },
+                    "content": {},
+                },
+            ],
+            "builtinTypes": {},
+        }
+        mock_resp.raise_for_status = Mock()
+        mock_get.return_value = mock_resp
+        noogle_cache._data = None
+        noogle_cache._builtin_types = None
+
+        stats = _stats_noogle()
+        assert "* Categories: 2" in stats
+        browse = _browse_noogle_options("")
+        assert "* builtins (2 functions)" in browse
+        assert "* pkgs.beamPackages (1 functions)" in browse
+        assert "builtins.map" not in browse
+
+        info = _info_noogle("pkgs.beamPackages.buildMix")
+        assert "buildMix = callPackage ./build-mix.nix { };" in info
+        assert "transformDrv" not in info
+
+    @patch("mcp_nixos.sources.flakes.requests.post")
+    def test_flakes_search_honors_limit_and_handles_404(self, mock_post):
+        """Flake search caps unique flakes at limit and catches HTTP 404 responses."""
+        from mcp_nixos.sources.flakes import _search_flakes
+
+        mock_resp = Mock()
+        mock_resp.raise_for_status = Mock()
+        mock_resp.json.return_value = {
+            "hits": {
+                "total": {"value": 3},
+                "hits": [
+                    {
+                        "_source": {
+                            "flake_name": f"flake-{i}",
+                            "package_attr_name": "default",
+                            "flake_resolved": {"owner": "org", "repo": f"repo-{i}"},
+                        }
+                    }
+                    for i in range(3)
+                ],
+            }
+        }
+        mock_post.return_value = mock_resp
+
+        result = _search_flakes("flake", 2)
+        assert "2 unique flakes" in result
+        assert result.count("* flake-") == 2
+
+        err_resp = Mock(status_code=404)
+        err_resp.__bool__ = lambda self: False
+        http_err = requests.HTTPError("404 Not Found", response=err_resp)
+        mock_post.return_value = Mock(raise_for_status=Mock(side_effect=http_err))
+        err_result = _search_flakes("flake", 2)
+        assert "Flake indices not found" in err_result
+
+    @pytest.mark.asyncio
+    async def test_nixhub_unknown_version_and_platform_consistency(self):
+        """cache reports missing version distinctly; nixhub info unions Platforms with Store Paths."""
+        from mcp_nixos.sources.nixhub import _check_binary_cache, _info_nixhub
+
+        not_found_resp = Mock(status_code=404)
+        with patch("mcp_nixos.sources.nixhub.requests.get", return_value=not_found_resp):
+            err = await _check_binary_cache("hello", "99.99.99")
+        assert "Package 'hello' version '99.99.99' not found" in err
+
+        pkg_payload = [
+            {
+                "name": "hello",
+                "version": "2.12.3",
+                "platforms": ["aarch64-linux", "x86_64-linux"],
+                "systems": {"x86_64-darwin": {"programs": ["hello"]}},
+            }
+        ]
+        resolve_payload = {
+            "systems": {
+                "x86_64-darwin": {"outputs": [{"default": True, "path": "/nix/store/aaa-hello"}]},
+                "x86_64-linux": {"outputs": [{"default": True, "path": "/nix/store/bbb-hello"}]},
+            }
+        }
+        with (
+            patch("mcp_nixos.sources.nixhub._fetch_nixhub_pkg", return_value=(None, pkg_payload)),
+            patch("mcp_nixos.sources.nixhub._fetch_nixhub_resolve_sync", return_value=resolve_payload),
+        ):
+            info = await _info_nixhub("hello")
+        assert "Platforms: aarch64-linux, x86_64-darwin, x86_64-linux" in info
 
 
 @pytest.mark.unit

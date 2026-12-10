@@ -93,6 +93,8 @@ def _fetch_nixhub_resolve(name: str, version: str, headers: dict[str, str]) -> t
         resp = requests.get(url, params=params, headers=headers, timeout=15)
 
         if resp.status_code in (400, 404):
+            if version and version != "latest":
+                return error(f"Package '{name}' version '{version}' not found", "NOT_FOUND"), None
             return error(f"Package '{name}' not found", "NOT_FOUND"), None
         if resp.status_code >= 500:
             return error("NixHub API temporarily unavailable", "SERVICE_ERROR"), None
@@ -375,10 +377,15 @@ async def _info_nixhub(name: str) -> str:
                 prog_str += f" ... ({len(programs)} total)"
             results.append(f"Programs: {prog_str}")
 
-        # Platforms from pkg_data
-        platforms = pkg_data.get("platforms", [])
-        if platforms:
-            results.append(f"Platforms: {', '.join(sorted(platforms))}")
+        # Platforms: union pkg_data["platforms"], v1/pkg systems, and v2/resolve store paths
+        # so Platforms is always consistent with Store Paths (v1/pkg occasionally omits a system
+        # from its top-level `platforms` array even when store paths exist for it).
+        platform_set: set[str] = {str(p) for p in (pkg_data.get("platforms") or []) if isinstance(p, str) and p}
+        if isinstance(systems_dict, dict):
+            platform_set.update(k for k in systems_dict if isinstance(k, str) and k)
+        platform_set.update(store_paths.keys())
+        if platform_set:
+            results.append(f"Platforms: {', '.join(sorted(platform_set))}")
 
         if flake_ref:
             results.append("")
