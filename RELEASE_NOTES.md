@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.1.2](https://github.com/utensils/mcp-nixos/compare/v3.1.1...v3.1.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* add read-only hint to tools ([#225](https://github.com/utensils/mcp-nixos/issues/225)) ([3109f57](https://github.com/utensils/mcp-nixos/commit/3109f572305e4c2f6eb126b209f57a0001af3c0a))
+* improve Nixvim/NixOS ranking, Noogle output, NVF code parsing, and Wiki search ([#227](https://github.com/utensils/mcp-nixos/issues/227)) ([7dccc61](https://github.com/utensils/mcp-nixos/commit/7dccc610fc9ed612fe4749ce304a6e45265cef2c))
+* resolve HTML option parsing, channel commit, source accuracy issues, and add client setup docs ([#229](https://github.com/utensils/mcp-nixos/issues/229)) ([fe239f9](https://github.com/utensils/mcp-nixos/commit/fe239f95a101f9cf01f87469326a79cf972d55cc))
+
 ## [3.1.1](https://github.com/utensils/mcp-nixos/compare/v3.1.0...v3.1.1) (2026-11-16)
 
 
