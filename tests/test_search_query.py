@@ -181,6 +181,27 @@ class TestBuildSearchQuery:
         assert q["bool"]["filter"] == [{"term": {"type": "option"}}]
         assert "option_name^6.0" in q["bool"]["must"][0]["dis_max"]["queries"][0]["multi_match"]["fields"]
 
+    def test_options_query_boosts_top_level_namespace_options(self):
+        q = _build_search_query("nginx", "option", _OPTION_SEARCH_FIELDS, "option_name", [], [])
+        should = q["bool"]["should"]
+        assert {"term": {"option_name": {"value": "services.nginx.enable", "boost": 60.0}}} in should
+        assert {
+            "prefix": {"option_name": {"value": "services.nginx.", "boost": 30.0, "case_insensitive": True}}
+        } in should
+
+    def test_options_query_boosts_dotted_prefix_and_enable(self):
+        q = _build_search_query("services.nginx", "option", _OPTION_SEARCH_FIELDS, "option_name", [], [])
+        should = q["bool"]["should"]
+        assert {"term": {"option_name": {"value": "services.nginx.enable", "boost": 40.0}}} in should
+        assert {
+            "prefix": {"option_name": {"value": "services.nginx.", "boost": 30.0, "case_insensitive": True}}
+        } in should
+
+    def test_options_multi_word_query_skips_namespace_boosts(self):
+        q = _build_search_query("nginx proxy", "option", _OPTION_SEARCH_FIELDS, "option_name", [], [])
+        should = q["bool"]["should"]
+        assert not any(c.get("term", {}).get("option_name", {}).get("value", "").endswith(".enable") for c in should)
+
 
 @pytest.mark.unit
 class TestSearchWiring:
@@ -206,6 +227,8 @@ class TestSearchWiring:
         # real provider out of the result window.
         args, kwargs = self._run("programs", query="rg")
         should = args[1]["bool"]["should"]
+        filters = args[1]["bool"]["filter"]
+        assert {"term": {"package_programs": "rg"}} in filters
         assert any("package_programs" in c.get("term", {}) for c in should)
         assert not any("package_attr_name" in c.get("term", {}) for c in should)
         assert kwargs["rescore"] is None
