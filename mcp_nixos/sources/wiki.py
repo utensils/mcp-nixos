@@ -1,5 +1,6 @@
 """NixOS Wiki source (wiki.nixos.org)."""
 
+import html as html_lib
 import re
 from urllib.parse import quote
 
@@ -7,7 +8,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from ..config import WIKI_API
-from ..utils import error, strip_html
+from ..utils import error
 
 # Language codes used by MediaWiki's Translate extension for `/<lang>` subpages
 # (e.g. `Flakes/zh`, `Flakes/fr`, `Flakes/en`). Filtering these out prevents a
@@ -65,12 +66,15 @@ _WIKI_TRANSLATED_LANGS: frozenset[str] = frozenset(
     }
 )
 
-# The wiki's Translate markup is not rendered, so `<translate>` tags and
-# `<!--T:123-->` unit markers survive into the page text as literal strings.
-_WIKI_TRANSLATE_MARKUP = re.compile(r"</?translate>|<!--T:\d+-->")
+# The wiki's Translate markup is not rendered, so `<translate>`, `<tvar ...>`,
+# and `<!--T:123-->` unit markers survive into page text and search snippets.
+_WIKI_TRANSLATE_MARKUP = re.compile(r"</?(?:translate|tvar\b[^>]*)>|<!--T:\d+-->")
 _WIKI_SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.;:!?)\]])")
 _WIKI_TEMPLATE_RE = re.compile(r"\{\{[^{}]*\}\}")
 _WIKI_LINK_RE = re.compile(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]")
+_WIKI_LEADING_LINK_FRAGMENT_RE = re.compile(r"^(\.{3})?[^\[\]]*\|([^|\[\]]+)\]\]")
+_WIKI_TRAILING_OPEN_LINK_RE = re.compile(r"\[\[(?:[^|\]]*\|)?([^|\]]*)$")
+_WIKI_EXT_LINK_RE = re.compile(r"\[https?://\S+(?:\s+([^\]]+))?\]")
 _WIKI_HEADING_RE = re.compile(r"={2,}\s*([^=]+?)\s*={2,}")
 _WIKI_EMPHASIS_RE = re.compile(r"'{2,}")
 _WIKI_TEMPLATE_PARAM_RE = re.compile(r"(?:^|\|)\s*[a-zA-Z0-9_-]+\s*=")
@@ -88,8 +92,14 @@ def _clean_wiki_snippet(raw_snippet: str) -> str:
     """Strip HTML, Translate markup, and raw wikitext artifacts from a search snippet."""
     if not raw_snippet:
         return ""
-    text = _WIKI_TRANSLATE_MARKUP.sub(" ", raw_snippet)
-    text = strip_html(text)
+    # Use empty separator so `<span class="searchmatch">` inside words/URLs
+    # does not split tokens, then unescape double-encoded entities such as
+    # `&amp;mdash;` and `&lt;!--T:4--&gt;`.
+    text = BeautifulSoup(raw_snippet, "html.parser").get_text("")
+    text = html_lib.unescape(text)
+    text = _WIKI_TRANSLATE_MARKUP.sub(" ", text)
+    if "<" in text:
+        text = BeautifulSoup(text, "html.parser").get_text(" ")
     # Strip simple template invocations (loop once for shallow nesting)
     for _ in range(2):
         updated = _WIKI_TEMPLATE_RE.sub(" ", text)
@@ -97,6 +107,9 @@ def _clean_wiki_snippet(raw_snippet: str) -> str:
             break
         text = updated
     text = _WIKI_LINK_RE.sub(r"\1", text)
+    text = _WIKI_LEADING_LINK_FRAGMENT_RE.sub(lambda m: f"{m.group(1) or ''}{m.group(2)}", text)
+    text = _WIKI_TRAILING_OPEN_LINK_RE.sub(r"\1", text)
+    text = _WIKI_EXT_LINK_RE.sub(lambda m: m.group(1) or "", text)
     text = _WIKI_HEADING_RE.sub(r"\1", text)
     text = _WIKI_EMPHASIS_RE.sub("", text)
     text = " ".join(text.split())
@@ -121,23 +134,35 @@ def _search_wiki(query: str, limit: int) -> str:
         # e.g., "home-manager" -> "home manager" finds "Home Manager" page
         normalized_query = query.replace("-", " ")
         # Over-fetch so filtering out translated subpages and redirect stubs
-        # still leaves up to `limit` primary articles.
+        # still leaves up to `limit` primary articles. Pair `list=search` with
+        # `generator=search&prop=info` in one request so redirects whose snippet
+        # is empty (e.g. `Package installation`) are still detected via page info.
         fetch_limit = min(max(limit * 4, limit + 10), 50)
         params: dict[str, str | int] = {
             "action": "query",
             "list": "search",
             "srsearch": normalized_query,
+            "srlimit": fetch_limit,
+            "generator": "search",
+            "gsrsearch": normalized_query,
+            "gsrlimit": fetch_limit,
+            "prop": "info",
             "format": "json",
             "utf8": "1",
-            "srlimit": fetch_limit,
         }
         resp = requests.get(WIKI_API, params=params, timeout=15)
         resp.raise_for_status()
         data = resp.json()
 
-        raw_results = data.get("query", {}).get("search", [])
+        query_data = data.get("query", {})
+        raw_results = query_data.get("search", [])
         if not raw_results:
             return f"No wiki articles found matching '{query}'"
+
+        pages = query_data.get("pages", {})
+        redirect_titles = {
+            str(page.get("title", "")) for page in pages.values() if isinstance(page, dict) and "redirect" in page
+        }
 
         filtered: list[tuple[dict[str, object], str]] = []
         fallback: list[tuple[dict[str, object], str]] = []
@@ -145,7 +170,7 @@ def _search_wiki(query: str, limit: int) -> str:
             title = str(item.get("title", ""))
             cleaned_snippet = _clean_wiki_snippet(str(item.get("snippet", "")))
             fallback.append((item, cleaned_snippet))
-            if _is_translated_subpage(title) or _is_redirect_snippet(cleaned_snippet):
+            if title in redirect_titles or _is_translated_subpage(title) or _is_redirect_snippet(cleaned_snippet):
                 continue
             filtered.append((item, cleaned_snippet))
 

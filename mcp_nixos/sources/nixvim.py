@@ -1,5 +1,6 @@
 """Nixvim options source."""
 
+import html
 from typing import Any
 
 from ..caches import nixvim_cache
@@ -24,12 +25,11 @@ def _search_nixvim(query: str, limit: int) -> str:
             if score == 0:
                 raw_desc = opt.get("description", "")
                 if raw_desc:
-                    raw_cf = str(raw_desc).casefold()
-                    if (
-                        query_cf in raw_cf
-                        or (len(query_words) > 1 and all(w in raw_cf for w in query_words))
-                        or ("&" in raw_cf and "&" in query_cf)
-                    ):
+                    raw_str = str(raw_desc)
+                    if "&" in raw_str:
+                        raw_str = html.unescape(raw_str)
+                    raw_cf = raw_str.casefold()
+                    if query_cf in raw_cf or (len(query_words) > 1 and all(w in raw_cf for w in query_words)):
                         stripped_desc = strip_html(raw_desc)
                         score = score_option_match(name, stripped_desc, query)
             if score:

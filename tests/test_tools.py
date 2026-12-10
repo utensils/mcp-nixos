@@ -1113,6 +1113,21 @@ class TestNixvimInternalFunctions:
         assert "No Nixvim options found" in result
 
     @patch("mcp_nixos.server.nixvim_cache.get_options")
+    def test_search_nixvim_matches_html_encoded_key_names(self, mock_get_options):
+        from mcp_nixos.server import _search_nixvim
+
+        mock_get_options.return_value = [
+            {
+                "name": "globals.mapleader",
+                "type": "string",
+                "description": "<p>Sets the <code>&lt;leader&gt;</code> key for mappings.</p>",
+            },
+        ]
+        result = _search_nixvim("<leader>", 10)
+        assert "Found 1 Nixvim options" in result
+        assert "globals.mapleader" in result
+
+    @patch("mcp_nixos.server.nixvim_cache.get_options")
     @pytest.mark.asyncio
     async def test_search_nixvim_no_matches(self, mock_get_options):
         from mcp_nixos.server import _search_nixvim

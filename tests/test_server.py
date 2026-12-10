@@ -793,7 +793,11 @@ class TestWikiFunctions:
         mock_resp = Mock()
         mock_resp.json.return_value = {
             "query": {
+                "pages": {
+                    "6984": {"pageid": 6984, "title": "Package installation", "redirect": ""},
+                },
                 "search": [
+                    {"title": "Package installation", "snippet": "", "wordcount": 5},
                     {
                         "title": "Nvidia",
                         "snippet": '#REDIRECT [[<span class="searchmatch">NVIDIA</span>]]',
@@ -809,12 +813,13 @@ class TestWikiFunctions:
                     {
                         "title": "NVIDIA",
                         "snippet": (
-                            "<translate><!--T:1--> See [[OpenGL|Graphics]] and "
-                            "=== Kernel modules === with '''drivers'''.</translate>"
+                            "...ipedia:Imperative|imperative]] &amp;mdash; "
+                            "&lt;!--T:4--&gt; See [[OpenGL|Graphics]] and "
+                            "=== Kernel modules === with &lt;code&gt;drivers&lt;/code&gt;."
                         ),
                         "wordcount": 3500,
                     },
-                ]
+                ],
             }
         }
         mock_resp.raise_for_status = Mock()
@@ -824,13 +829,35 @@ class TestWikiFunctions:
         assert "Found 2 wiki articles" in result
         assert "* Flakes\n" in result
         assert "* NVIDIA\n" in result
+        assert "Package installation" not in result
         assert "Flakes/zh" not in result
         assert "Flakes/fr" not in result
         assert "#REDIRECT" not in result
         assert "subsection=" not in result
-        assert "<!--T:1-->" not in result
-        assert "<translate>" not in result
-        assert "See Graphics and Kernel modules with drivers." in result
+        assert "<!--T:4-->" not in result
+        assert "&mdash;" not in result
+        assert "<code>" not in result
+        assert "...imperative — See Graphics and Kernel modules with drivers." in result
+
+    @patch("mcp_nixos.sources.wiki.requests.get")
+    def test_info_wiki_strips_tvar_translate_markup(self, mock_get):
+        """Wiki info strips Translate-extension <tvar> tags cleanly."""
+        from mcp_nixos.server import _info_wiki
+
+        mock_resp = Mock()
+        mock_resp.json.return_value = {
+            "parse": {
+                "title": "NixOS",
+                "text": {"*": "<p>Released in 2013&lt;tvar name=ref&gt; &lt;/tvar&gt;.</p>"},
+            }
+        }
+        mock_resp.raise_for_status = Mock()
+        mock_get.return_value = mock_resp
+
+        result = _info_wiki("NixOS")
+        assert "<tvar" not in result
+        assert "</tvar>" not in result
+        assert "Released in 2013." in result
 
     @patch("mcp_nixos.sources.wiki.requests.get")
     def test_search_wiki_falls_back_when_all_results_filtered(self, mock_get):
