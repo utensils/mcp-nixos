@@ -314,6 +314,41 @@ class TestNvfCache:
         assert [option["name"] for option in options] == ["vim.augroups._.enable"]
         assert options[0]["url"] == f"{NVF_OPTIONS_URL}#option-vim.augroups._.enable"
 
+    def test_parse_options_preserves_syntax_highlighted_code_without_stray_spaces(self):
+        highlighted = "<span>pkgs</span><span>.</span><span>vimPlugins</span><span>.</span><span>telescope-nvim</span>"
+        html = f"""
+        <html>
+          <body>
+            <div class="option" id="option-vim.telescope.package">
+              <h3 class="option-name">
+                <a class="option-anchor" href="#option-vim.telescope.package">vim.telescope.package</a>
+              </h3>
+              <div class="option-description">
+                <p>Package providing <code>telescope.nvim</code>.</p>
+                <p>Overrides <code><span>pkgs</span><span>.</span><span>vimPlugins</span></code>.</p>
+              </div>
+              <dl class="option-details">
+                <dt>Type</dt><dd class="option-value"><code>package</code></dd>
+                <dt>Default</dt>
+                <dd class="option-value">
+                  <pre class="highlight"><code class="language-nix">{highlighted}</code></pre>
+                </dd>
+                <dt>Example</dt>
+                <dd class="option-value">
+                  <pre class="highlight"><code class="language-nix"><span>{{</span>\u00a0<span>}}</span></code></pre>
+                </dd>
+              </dl>
+            </div>
+          </body>
+        </html>
+        """
+        options = NvfCache._parse_options(html)
+
+        assert len(options) == 1
+        assert options[0]["default"] == "pkgs.vimPlugins.telescope-nvim"
+        assert options[0]["example"] == "{ }"
+        assert options[0]["description"] == "Package providing telescope.nvim. Overrides pkgs.vimPlugins."
+
     def test_get_options_fetches_and_merges_declared_chunks(self):
         responses = {
             NVF_OPTIONS_URL: nvf_options_response(NVF_CHUNKED_OPTIONS_HTML.encode()),

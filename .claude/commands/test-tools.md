@@ -24,8 +24,10 @@ Test the mcp__nixos__nix tool for the core NixOS source. Run EVERY test below an
 
 SEARCH:
 - action=search, source=nixos, type=packages, query=firefox
-- action=search, source=nixos, type=options, query=nginx
-- action=search, source=nixos, type=programs, query=vim, limit=3
+- action=search, source=nixos, type=options, query=nginx (expect services.nginx.enable and other services.nginx.* options in the TOP results, ranked above third-party services.*.nginx options)
+- action=search, source=nixos, type=programs, query=vim, limit=3 (expect packages providing exact `vim` binary)
+- action=search, source=nixos, type=programs, query=rg, limit=3 (expect `ripgrep`)
+- action=search, source=nixos, type=programs, query=python3, limit=5 (expect 5 results, not fewer due to post-filtering)
 - action=search, source=nixos, channel=stable, query=firefox, limit=3
 - action=search, source=nixos, query=xyznonexistent12345 (expect "No packages found")
 
@@ -134,7 +136,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 Test the mcp__nixos__nix tool for Nixvim, NVF, and Wiki sources. Run EVERY test below:
 
 NIXVIM SEARCH:
-- action=search, source=nixvim, query=telescope
+- action=search, source=nixvim, query=telescope (expect plugins.telescope.* options in the TOP results, ranked above description-only or deep integration matches)
 
 NIXVIM INFO:
 - action=info, source=nixvim, query=plugins.telescope.enable
@@ -152,6 +154,7 @@ NVF SEARCH:
 
 NVF INFO:
 - action=info, source=nvf, query=vim.languages.nix.enable (canonical path)
+- action=info, source=nvf, query=vim.package (expect "Default: pkgs.neovim-unwrapped" with no stray spaces around dots such as "pkgs . neovim-unwrapped")
 - action=info, source=nvf, query=programs.nvf.settings.vim.languages.nix.enable (module wrapper path - expect "NVF Option: vim.languages.nix.enable" with Documentation link)
 - action=info, source=nvf, query=vim.nonexistent.xyz (expect NOT_FOUND)
 
@@ -163,9 +166,9 @@ NVF BROWSE:
 - action=browse, source=nvf, query=programs.nvf.vim.languages.nix (wrapped prefix - expect "NVF options with prefix 'vim.languages.nix'")
 
 WIKI SEARCH:
-- action=search, source=wiki, query=nvidia
+- action=search, source=wiki, query=nvidia (expect primary "NVIDIA" article with clean prose snippet, NOT "#REDIRECT [[NVIDIA]]" stubs)
 - action=search, source=wiki, query=installation, limit=5
-- action=search, source=wiki, query=flakes, limit=10
+- action=search, source=wiki, query=flakes, limit=10 (expect "Flakes" without translated "/zh", "/fr", "/en" subpages and without raw template-param wikitext like "subsection=")
 - action=search, source=wiki, query=home-manager, limit=5
 - action=search, source=wiki, query=gaming, limit=5
 - action=search, source=wiki, query=xyznonexistent12345, limit=5 (expect "No wiki articles found")
@@ -204,7 +207,9 @@ SEARCH:
 - action=search, source=noogle, query=AttrSet, limit=5
 
 INFO:
-- action=info, source=noogle, query=lib.attrsets.mapAttrs
+- action=info, source=noogle, query=lib.attrsets.mapAttrs (expect Type signature, multi-line Description preserving fenced code blocks, Definition, and "Source: lib/attrsets.nix:..." without "/nix/store/" prefix)
+- action=info, source=noogle, query=pkgs.writeShellApplication (issue #223 regression: expect full Nix "Definition:" body and "Source: pkgs/build-support/trivial-builders/default.nix:...", not only a manual URL)
+- action=info, source=noogle, query=lib.strings.cmakeFeature (expect angle-bracket placeholders like <feature> and <value> and fenced code blocks preserved verbatim, plus Definition and Source)
 - action=info, source=noogle, query=builtins.map
 - action=info, source=noogle, query=lib.strings.concatStrings
 - action=info, source=noogle, query=lib.lists.filter
@@ -248,6 +253,9 @@ NIX-DEV SEARCH:
 - action=search, source=nix-dev, query=xyznonexistent12345, limit=5 (expect "No nix.dev documentation found")
 - action=search, source=nix-dev, query=nix, limit=1
 - action=search, source=nix-dev, query=getting started, limit=20
+
+NIX-DEV INFO:
+- action=info, source=nix-dev, query=tutorials/nix-language (expect Title, Source URL, and page markdown)
 
 NIX-DEV ERRORS:
 - action=info, source=nix-dev, query=test (expect NOT_FOUND error: `nix.dev page not found: test`)

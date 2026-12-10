@@ -1,43 +1,54 @@
 """Nixvim options source."""
 
+import html
 from typing import Any
 
 from ..caches import nixvim_cache
 from ..config import APIError
-from ..utils import error, strip_html
+from ..utils import error, score_option_match, strip_html
 
 
 def _search_nixvim(query: str, limit: int) -> str:
-    """Search Nixvim options from NuschtOS meta JSON."""
+    """Search Nixvim options from NuschtOS meta JSON, ranked by match quality."""
     try:
         options = nixvim_cache.get_options()
-        query_lower = query.lower()
+        query_cf = query.casefold()
+        query_words = query_cf.split()
 
-        matches = []
+        scored: list[tuple[int, str, dict[str, Any], str | None]] = []
         for opt in options:
             name = opt.get("name", "")
-            desc = strip_html(opt.get("description", ""))
-            if query_lower in name.lower() or query_lower in desc.lower():
-                matches.append(
-                    {
-                        "name": name,
-                        "type": opt.get("type", ""),
-                        "description": desc,
-                    }
-                )
-                if len(matches) >= limit:
-                    break
+            # Score against the option path first to avoid parsing HTML for every
+            # option in the ~17k catalogue when a path match already determines rank.
+            score = score_option_match(name, "", query)
+            stripped_desc: str | None = None
+            if score == 0:
+                raw_desc = opt.get("description", "")
+                if raw_desc:
+                    raw_str = str(raw_desc)
+                    if "&" in raw_str:
+                        raw_str = html.unescape(raw_str)
+                    raw_cf = raw_str.casefold()
+                    if query_cf in raw_cf or (len(query_words) > 1 and all(w in raw_cf for w in query_words)):
+                        stripped_desc = strip_html(raw_desc)
+                        score = score_option_match(name, stripped_desc, query)
+            if score:
+                scored.append((score, name, opt, stripped_desc))
 
-        if not matches:
+        scored.sort(key=lambda item: (-item[0], item[1].casefold()))
+        top_matches = scored[:limit]
+
+        if not top_matches:
             return f"No Nixvim options found matching '{query}'"
 
-        results = [f"Found {len(matches)} Nixvim options matching '{query}':\n"]
-        for opt in matches:
-            results.append(f"* {opt['name']}")
-            if opt["type"]:
+        results = [f"Found {len(top_matches)} Nixvim options matching '{query}':\n"]
+        for _score, name, opt, stripped_desc in top_matches:
+            desc = stripped_desc if stripped_desc is not None else strip_html(opt.get("description", ""))
+            results.append(f"* {name}")
+            if opt.get("type"):
                 results.append(f"  Type: {opt['type']}")
-            if opt["description"]:
-                desc = opt["description"][:200] + "..." if len(opt["description"]) > 200 else opt["description"]
+            if desc:
+                desc = desc[:200] + "..." if len(desc) > 200 else desc
                 results.append(f"  {desc}")
             results.append("")
         return "\n".join(results).strip()

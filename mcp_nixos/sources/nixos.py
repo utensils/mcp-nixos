@@ -31,6 +31,26 @@ _OPTION_SEARCH_FIELDS: list[tuple[str, float]] = [
 _PACKAGE_PHRASE_FIELDS = ["package_description^3", "package_longDescription^1"]
 _OPTION_PHRASE_FIELDS = ["option_description^3"]
 
+# Top-level NixOS module namespaces used to boost canonical option trees
+# (e.g. `services.nginx.*`, `virtualisation.docker.*`, `fonts.fontconfig.*`)
+# ahead of third-party sub-options that merely end in the query word
+# (e.g. `services.agorakit.nginx` matching `option_name.attr_path_reverse`).
+_OPTION_TOP_NAMESPACES: tuple[str, ...] = (
+    "services",
+    "programs",
+    "networking",
+    "hardware",
+    "boot",
+    "security",
+    "virtualisation",
+    "environment",
+    "systemd",
+    "fonts",
+    "nix",
+    "users",
+    "xdg",
+)
+
 # `rank_feature` popularity signals — packages only (upstream `popularityClauses`).
 # Each entry is (field, saturation pivot).
 _PACKAGE_POPULARITY: list[tuple[str, float]] = [
@@ -137,6 +157,31 @@ def _should_clauses(
     return clauses
 
 
+def _option_should_clauses(words: list[str]) -> list[dict[str, Any]]:
+    """Extra boosts for NixOS option searches so primary module options win.
+
+    Without these, `option_name.attr_path_reverse` gives third-party
+    integrations like `services.agorakit.nginx` the same score as
+    `services.nginx.*`, and alphabetical tie-breaking buries `services.nginx.*`
+    past the top 20 results.
+    """
+    if len(words) != 1:
+        return []
+    token = words[0]
+    if "." in token:
+        return [
+            {"term": {"option_name": {"value": f"{token}.enable", "boost": 40.0}}},
+            {"prefix": {"option_name": {"value": f"{token}.", "boost": 30.0, "case_insensitive": True}}},
+        ]
+    clauses: list[dict[str, Any]] = []
+    for ns in _OPTION_TOP_NAMESPACES:
+        clauses.append({"term": {"option_name": {"value": f"{ns}.{token}.enable", "boost": 60.0}}})
+        clauses.append(
+            {"prefix": {"option_name": {"value": f"{ns}.{token}.", "boost": 30.0, "case_insensitive": True}}}
+        )
+    return clauses
+
+
 def _build_search_query(
     query: str,
     type_term: str,
@@ -156,6 +201,9 @@ def _build_search_query(
     - `should` carries the boosts that determine ordering (see `_should_clauses`).
     """
     words = _query_words(query)
+    should = _should_clauses(words, main_field, phrase_fields, popularity)
+    if type_term == "option":
+        should.extend(_option_should_clauses(words))
     return {
         "bool": {
             "filter": [{"term": {"type": type_term}}],
@@ -179,7 +227,7 @@ def _build_search_query(
                     }
                 }
             ],
-            "should": _should_clauses(words, main_field, phrase_fields, popularity),
+            "should": should,
         }
     }
 
@@ -215,7 +263,8 @@ def _search_nixos(query: str, search_type: str, limit: int, channel: str) -> str
     # Centralized preprocessing: trim + length cap (SSOT — downstream helpers
     # assume normalized input). Wildcard metacharacters are escaped per-clause.
     query = _normalize_query(query)
-    if not _query_words(query):
+    words = _query_words(query)
+    if not words:
         # Nothing searchable left (empty or metacharacter-only query) — an empty
         # multi_match would just be a slow way to match nothing.
         return f"No {search_type} found matching '{query}'"
@@ -227,13 +276,14 @@ def _search_nixos(query: str, search_type: str, limit: int, channel: str) -> str
         elif search_type == "programs":
             # Programs search hits the same index as packages, but the primary
             # field is the binary name: `rg` is provided by `ripgrep`, whose attr
-            # name shares nothing with the query. Boosting and wildcarding
-            # package_attr_name here pushes the real providers out of the result
-            # window, so programs anchors on package_programs instead — and skips
-            # the attr-name-length rescore, which is meaningless for binaries.
+            # name shares nothing with the query. Filter directly on the
+            # lowercase-normalized `package_programs` keyword field so ES does
+            # not fill the `limit` window with non-exact hits that post-filtering
+            # would discard, and skip the attr-name-length rescore.
             q = _build_search_query(
                 query, "package", _PACKAGE_SEARCH_FIELDS, "package_programs", _PACKAGE_PHRASE_FIELDS, []
             )
+            q["bool"]["filter"].append({"term": {"package_programs": "".join(words)}})
             rescore = None
         else:
             q = _build_search_query(

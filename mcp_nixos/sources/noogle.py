@@ -1,10 +1,21 @@
 """Noogle source (noogle.dev - Nix function API search)."""
 
+import re
 from typing import Any
 
 from ..caches import noogle_cache
 from ..config import APIError
-from ..utils import error, strip_html
+from ..utils import error
+
+_NOOGLE_DEFINITION_LIMIT = 2500
+_STORE_PREFIX_RE = re.compile(r"^/nix/store/[^/]+/")
+_EXCESS_BLANK_LINES_RE = re.compile(r"\n{3,}")
+
+
+def _clean_noogle_markdown(text: str) -> str:
+    """Normalize Noogle markdown without stripping Nix `<placeholder>` tokens or code blocks."""
+    cleaned = text.replace("\r\n", "\n").replace("\r", "\n").strip()
+    return _EXCESS_BLANK_LINES_RE.sub("\n\n", cleaned)
 
 
 def _get_noogle_function_path(doc: dict[str, Any]) -> str:
@@ -53,7 +64,12 @@ def _get_noogle_aliases(doc: dict[str, Any]) -> list[str]:
 
 
 def _get_noogle_description(doc: dict[str, Any]) -> str:
-    """Extract description from a Noogle document."""
+    """Extract markdown description from a Noogle document.
+
+    Noogle stores documentation as Markdown (not HTML), containing Nix search
+    paths like ``<nixpkgs>``, placeholders like ``<name>``, and fenced code
+    blocks. Keep it as Markdown so placeholders and code blocks are preserved.
+    """
     content = doc.get("content")
     if not content or not isinstance(content, dict):
         return ""
@@ -61,16 +77,65 @@ def _get_noogle_description(doc: dict[str, Any]) -> str:
     # Try different content fields
     desc = content.get("content", "")
     if desc:
-        return strip_html(str(desc))
+        return _clean_noogle_markdown(str(desc))
 
-    # Try lambda content
+    # Try legacy lambda content
     lambda_content = content.get("lambda")
     if lambda_content and isinstance(lambda_content, dict):
         lambda_desc = lambda_content.get("content", "")
         if lambda_desc:
-            return strip_html(str(lambda_desc))
+            return _clean_noogle_markdown(str(lambda_desc))
 
     return ""
+
+
+def _get_noogle_definition(doc: dict[str, Any]) -> str:
+    """Extract the Nix source definition expression from a Noogle document.
+
+    Prefers ``meta.lambda_expr`` (the actual function body, even when the
+    attribute is an ``inherit`` or alias) and falls back to ``meta.attr_expr``.
+    """
+    meta = doc.get("meta")
+    if not isinstance(meta, dict):
+        return ""
+    for key in ("lambda_expr", "attr_expr"):
+        expr = meta.get(key)
+        if isinstance(expr, str) and expr.strip():
+            return expr.strip()
+    return ""
+
+
+def _get_noogle_source_position(doc: dict[str, Any]) -> tuple[str, int | None]:
+    """Extract (file_path, line) from a Noogle document's position metadata."""
+    meta = doc.get("meta")
+    content = doc.get("content")
+
+    candidates: list[Any] = []
+    if isinstance(meta, dict):
+        candidates.extend(
+            [
+                meta.get("position"),
+                meta.get("lambda_position"),
+                meta.get("attr_position"),
+            ]
+        )
+        content_meta = meta.get("content_meta")
+        if isinstance(content_meta, dict):
+            candidates.append(content_meta.get("position"))
+    if isinstance(content, dict):
+        source = content.get("source")
+        if isinstance(source, dict):
+            candidates.append(source.get("position"))
+
+    for pos in candidates:
+        if not isinstance(pos, dict):
+            continue
+        file_path = pos.get("file")
+        if isinstance(file_path, str) and file_path:
+            normalized = _STORE_PREFIX_RE.sub("", file_path)
+            line = pos.get("line")
+            return normalized, line if isinstance(line, int) else None
+    return "", None
 
 
 def _search_noogle(query: str, limit: int) -> str:
@@ -129,6 +194,7 @@ def _search_noogle(query: str, limit: int) -> str:
                 results.append(f"  Type: {sig}")
             desc = _get_noogle_description(doc)
             if desc:
+                desc = " ".join(desc.split())
                 desc = desc[:200] + "..." if len(desc) > 200 else desc
                 results.append(f"  {desc}")
             aliases = _get_noogle_aliases(doc)
@@ -219,10 +285,10 @@ def _info_noogle(name: str) -> str:
             results.append(desc)
             results.append("")
 
-        # Example
-        example = content.get("example", "")
+        # Example (legacy schema fallback)
+        example = content.get("example", "") if isinstance(content, dict) else ""
         if example:
-            example = strip_html(example)
+            example = _clean_noogle_markdown(str(example))
             results.append("Example:")
             # Truncate long examples
             if len(example) > 500:
@@ -230,16 +296,22 @@ def _info_noogle(name: str) -> str:
             results.append(example)
             results.append("")
 
+        # Nix definition expression
+        definition = _get_noogle_definition(doc)
+        if definition:
+            results.append("Definition:")
+            if len(definition) > _NOOGLE_DEFINITION_LIMIT:
+                definition = definition[:_NOOGLE_DEFINITION_LIMIT].rstrip() + "\n... (truncated)"
+            results.append(definition)
+            results.append("")
+
         # Source position
-        position = meta.get("position", {})
-        if position:
-            file_path = position.get("file", "")
-            line = position.get("line")
-            if file_path:
-                if line:
-                    results.append(f"Source: {file_path}:{line}")
-                else:
-                    results.append(f"Source: {file_path}")
+        file_path, line = _get_noogle_source_position(doc)
+        if file_path:
+            if line:
+                results.append(f"Source: {file_path}:{line}")
+            else:
+                results.append(f"Source: {file_path}")
 
         return "\n".join(results).strip()
     except APIError as e:
@@ -345,7 +417,8 @@ def _browse_noogle_options(prefix: str) -> str:
                 sig = func["type"][:80] + "..." if len(func["type"]) > 80 else func["type"]
                 results.append(f"  Type: {sig}")
             if func["description"]:
-                desc = func["description"][:150] + "..." if len(func["description"]) > 150 else func["description"]
+                desc = " ".join(func["description"].split())
+                desc = desc[:150] + "..." if len(desc) > 150 else desc
                 results.append(f"  {desc}")
             results.append("")
 

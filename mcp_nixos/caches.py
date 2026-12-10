@@ -385,21 +385,62 @@ class NvfCache:
     """Cache NVF's canonical ``vim.*`` options from its published docs."""
 
     _CHUNK_WORKERS = 8
+    _BLOCK_TAGS = frozenset(
+        {"p", "div", "li", "pre", "blockquote", "tr", "dt", "dd", "br", "h1", "h2", "h3", "h4", "h5", "h6"}
+    )
 
     def __init__(self) -> None:
         self.options: list[NvfOption] | None = None
         self._init_lock = threading.Lock()
 
-    @staticmethod
-    def _tag_text(field: Tag) -> str:
-        """Extract an element as readable plain text, preserving code blocks."""
-        preserve_lines = field.find("pre") is not None
-        separator = "\n" if preserve_lines else " "
-        value = field.get_text(separator=separator, strip=True)
+    @classmethod
+    def _collect_text_parts(cls, node: Tag, parts: list[tuple[bool, str]]) -> None:
+        """Collect (is_pre, text) segments without splitting inline highlight spans."""
+        if node.name == "pre":
+            raw = node.get_text("").replace("\xa0", " ")
+            text = "\n".join(line.rstrip() for line in raw.splitlines()).strip("\n")
+            if text:
+                parts.append((True, text))
+            return
 
-        if preserve_lines:
-            return "\n".join(line.rstrip() for line in value.splitlines()).strip()
-        return " ".join(value.split())
+        if node.name == "br":
+            return
+
+        has_block_descendant = any(
+            isinstance(child, Tag) and (child.name in cls._BLOCK_TAGS or child.find(cls._BLOCK_TAGS) is not None)
+            for child in node.children
+        )
+        if not has_block_descendant:
+            text = " ".join(node.get_text("").replace("\xa0", " ").split())
+            if text:
+                parts.append((False, text))
+            return
+
+        inline_buf: list[str] = []
+        for child in node.children:
+            if isinstance(child, Tag) and (child.name in cls._BLOCK_TAGS or child.find(cls._BLOCK_TAGS) is not None):
+                if inline_buf:
+                    text = " ".join("".join(inline_buf).replace("\xa0", " ").split())
+                    if text:
+                        parts.append((False, text))
+                    inline_buf.clear()
+                cls._collect_text_parts(child, parts)
+            else:
+                inline_buf.append(child.get_text("") if isinstance(child, Tag) else str(child))
+        if inline_buf:
+            text = " ".join("".join(inline_buf).replace("\xa0", " ").split())
+            if text:
+                parts.append((False, text))
+
+    @classmethod
+    def _tag_text(cls, field: Tag) -> str:
+        """Extract an element as readable plain text, preserving code blocks."""
+        parts: list[tuple[bool, str]] = []
+        cls._collect_text_parts(field, parts)
+        if not parts:
+            return ""
+        joiner = "\n" if any(is_pre for is_pre, _ in parts) else " "
+        return joiner.join(text for _, text in parts).strip()
 
     @classmethod
     def _extract_text(cls, option: Tag, selector: str) -> str:
