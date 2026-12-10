@@ -139,13 +139,13 @@ def _get_noogle_source_position(doc: dict[str, Any]) -> tuple[str, int | None]:
 
     candidates: list[Any] = []
     if isinstance(meta, dict):
-        candidates.extend(
-            [
-                meta.get("position"),
-                meta.get("lambda_position"),
-                meta.get("attr_position"),
-            ]
+        count_applied = meta.get("count_applied")
+        pos_keys = (
+            ("attr_position", "lambda_position")
+            if isinstance(count_applied, int) and count_applied > 0
+            else ("lambda_position", "attr_position")
         )
+        candidates.extend([meta.get("position"), *(meta.get(k) for k in pos_keys)])
         content_meta = meta.get("content_meta")
         if isinstance(content_meta, dict):
             candidates.append(content_meta.get("position"))

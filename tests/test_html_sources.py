@@ -314,6 +314,8 @@ class TestDocbookTypeParsing:
 
         assert [o["name"] for o in options] == ["launchd.agents.<name>.serviceConfig.ProcessType"]
         assert "Supported values include:" in options[0]["description"]
+        assert "- Background: Background jobs." in options[0]["description"]
+        assert "- Standard: Standard jobs." in options[0]["description"]
         assert options[0]["default"] == "null"
         assert options[0]["example"] == '"Background"'
 

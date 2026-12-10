@@ -1818,6 +1818,8 @@ class TestNoogleFunctions:
                     "meta": {
                         "path": ["pkgs", "beamPackages", "buildMix"],
                         "count_applied": 1,
+                        "attr_position": {"file": "/nix/store/abc-source/pkgs/beam/default.nix", "line": 42},
+                        "lambda_position": {"file": "/nix/store/abc-source/pkgs/stdenv/generic.nix", "line": 99},
                         "attr_expr": "buildMix = callPackage ./build-mix.nix { };",
                         "lambda_expr": "fpargs: transformDrv (constructDrv ...)",
                     },
@@ -1841,6 +1843,7 @@ class TestNoogleFunctions:
         info = _info_noogle("pkgs.beamPackages.buildMix")
         assert "buildMix = callPackage ./build-mix.nix { };" in info
         assert "transformDrv" not in info
+        assert "Source: pkgs/beam/default.nix:42" in info
 
     @patch("mcp_nixos.sources.flakes.requests.post")
     def test_flakes_search_honors_limit_and_handles_404(self, mock_post):

@@ -143,6 +143,22 @@ def _extract_option_fields(elements: list[Tag]) -> dict[str, str]:
                 example_info = code_text
             elif section == "description":
                 description_parts.append(code_text)
+        elif elem.name == "dl" and section == "description":
+            items: list[str] = []
+            for dt in elem.find_all("dt", recursive=False):
+                term = _extract_inline_text(dt)
+                dd = dt.find_next_sibling("dd")
+                detail = _extract_inline_text(dd) if isinstance(dd, Tag) else ""
+                if term and detail:
+                    items.append(f"- {term}: {detail}")
+                elif term:
+                    items.append(f"- {term}")
+            if items:
+                description_parts.append("\n".join(items))
+        elif elem.name in {"ul", "ol"} and section == "description":
+            items = [f"- {text}" for li in elem.find_all("li", recursive=False) if (text := _extract_inline_text(li))]
+            if items:
+                description_parts.append("\n".join(items))
         elif elem.name == "span" and "term" in (elem.get("class") or []) and "Type:" in elem.get_text():
             section = "type"
             type_info = _extract_inline_text(elem).removeprefix("Type:").strip()
