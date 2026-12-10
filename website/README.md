@@ -37,25 +37,10 @@ docs-check        # type-check Vue components with vue-tsc
 docs-clean        # wipe website/out + .vitepress/cache
 ```
 
-Or run the raw npm scripts directly:
-
-```bash
-npm install       # one-time, installs VitePress + deps
-npm run dev       # local dev server with hot reload
-npm run build     # static build into website/out/
-npm run preview   # serve the built site locally
-npm run check     # vue-tsc type check
-```
-
 ### Without Nix
 
-Any Node.js 20+ will do:
-
-```bash
-cd website
-npm install
-npm run dev
-```
+Node.js 22 (what CI uses), then `cd website && npm install && npm run dev`. The npm scripts
+(`dev`, `build`, `preview`, `check`) match the `docs-*` commands above.
 
 ## Project Structure
 
@@ -63,6 +48,7 @@ npm run dev
 website/
 ├── .vitepress/
 │   ├── config.mts          # Site config: nav, sidebar, SEO, theme
+│   ├── env.d.ts
 │   └── theme/
 │       ├── index.ts        # Theme entry — registers components + CSS
 │       ├── Layout.vue      # Layout override (hero image animation)
@@ -76,7 +62,9 @@ website/
 ├── public/                 # Static assets served from /
 │   ├── favicon/
 │   └── images/
-└── package.json
+├── netlify.toml
+├── package.json
+└── tsconfig.json
 ```
 
 ## Design Notes

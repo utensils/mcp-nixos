@@ -10,7 +10,6 @@ These favicon files are generated from the MCP-NixOS project logo.
 - `apple-touch-icon.png`: 180x156 PNG for iOS home screen
 - `android-chrome-192x192.png`: 192x167 PNG for Android
 - `android-chrome-512x512.png`: 512x444 PNG for Android
-- `safari-pinned-tab.svg`: Monochrome SVG for Safari pinned tabs
 - `mstile-150x150.png`: 150x130 PNG for Windows tiles
 - `browserconfig.xml`: Configuration for Microsoft browsers
 - `site.webmanifest`: Web app manifest for PWA support
@@ -34,4 +33,4 @@ convert favicon-16x16.png favicon-32x32.png favicon.ico
 
 ## Attribution
 
-These favicon files are derived from the NixOS snowflake logo and are used with attribution to the NixOS project. See the attribution.md file in the images directory for more details.
+See [`../images/attribution.md`](../images/attribution.md).

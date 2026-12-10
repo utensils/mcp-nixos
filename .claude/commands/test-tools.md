@@ -1,26 +1,20 @@
 ---
-allowed-tools: mcp__nixos__nix, mcp__nixos__nix_versions, Task
+allowed-tools: mcp__nixos__nix, mcp__nixos__nix_versions, Agent
 description: Test MCP NixOS Tools (project)
 ---
 
 # Test MCP NixOS Tools
 
-**CRITICAL INSTRUCTIONS:**
-1. You MUST dispatch ALL test groups below to subagents running IN PARALLEL
-2. Each subagent MUST run EVERY test in its assigned group - no skipping
-3. After ALL subagents complete, compile a SINGLE summary table with pass/fail for EVERY test
-4. Do NOT stop early - all 8 test groups must be executed
+**CRITICAL:** Dispatch all 8 groups below to subagents IN PARALLEL (one message, 8 Agent calls). Each subagent runs EVERY test in its group, no skipping. When all finish, compile the final report below.
 
-## Dispatch Strategy
-
-Launch these 8 subagents IN PARALLEL (single message with multiple Task tool calls):
+Append this to every subagent prompt: "Return a markdown table: # | Test | Expected | Actual | Status (PASS/FAIL), then a list of failed tests with expected vs actual."
 
 ---
 
 ### Group 1: Core NixOS Source Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix tool for the core NixOS source. Run EVERY test below and record pass/fail:
+Test the mcp__nixos__nix tool for the core NixOS source.:
 
 SEARCH:
 - action=search, source=nixos, type=packages, query=firefox
@@ -50,8 +44,6 @@ STATS:
 
 CHANNELS:
 - action=channels (expect "Revision (indexed):" with 40-char commit SHA for live channels)
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
 
 ---
@@ -59,7 +51,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 ### Group 2: Home Manager & Darwin Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix tool for Home Manager and Darwin sources. Run EVERY test below:
+Test the mcp__nixos__nix tool for Home Manager and Darwin sources.:
 
 HOME-MANAGER SEARCH:
 - action=search, source=home-manager, query=git (expect programs.git.* in the TOP results, ranked above *.enableGitIntegration substring matches - ranking regression, issue #190)
@@ -88,8 +80,6 @@ DARWIN STATS:
 
 DARWIN OPTIONS:
 - action=options, source=darwin, query=system
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
 
 ---
@@ -97,7 +87,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 ### Group 3: Flakes & FlakeHub Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix tool for Flakes and FlakeHub sources. Run EVERY test below:
+Test the mcp__nixos__nix tool for Flakes and FlakeHub sources.:
 
 FLAKES SEARCH:
 - action=search, source=flakes, query=atuin
@@ -106,7 +96,7 @@ FLAKES STATS:
 - action=stats, source=flakes
 
 FLAKES INFO (expect error):
-- action=info, source=flakes, query=test (expect "flakes don't support info")
+- action=info, source=flakes, query=test (expect "action=info is not supported for source=flakes")
 
 FLAKEHUB SEARCH:
 - action=search, source=flakehub, query=nixpkgs
@@ -126,8 +116,6 @@ FLAKE-INPUTS (requires nix installed):
 - action=flake-inputs, type=ls (missing query - expect error)
 - action=flake-inputs, type=read, query=nixpkgs (missing file path - expect error)
 - action=flake-inputs, type=ls, query=nonexistent-input (expect NOT_FOUND)
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
 
 ---
@@ -135,7 +123,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 ### Group 4: Nixvim, NVF & Wiki Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix tool for Nixvim, NVF, and Wiki sources. Run EVERY test below:
+Test the mcp__nixos__nix tool for Nixvim, NVF, and Wiki sources.:
 
 NIXVIM SEARCH:
 - action=search, source=nixvim, query=telescope (expect plugins.telescope.* options in the TOP results, ranked above description-only or deep integration matches)
@@ -186,8 +174,6 @@ WIKI INFO:
 WIKI ERRORS:
 - action=stats, source=wiki (expect "Stats not available")
 - action=options, source=wiki, query=test (expect error)
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
 
 ---
@@ -195,7 +181,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 ### Group 5: Noogle Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix tool for Noogle source (noogle.dev). Run EVERY test below:
+Test the mcp__nixos__nix tool for Noogle source (noogle.dev).:
 
 SEARCH:
 - action=search, source=noogle, query=mapAttrs, limit=5
@@ -234,8 +220,6 @@ OPTIONS:
 ERRORS:
 - action=info, source=noogle, query= (empty query - expect error)
 - action=search, source=noogle, query= (empty query - expect error)
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
 
 ---
@@ -243,7 +227,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 ### Group 6: nix-dev & NixHub Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix tool for nix-dev and NixHub sources. Run EVERY test below:
+Test the mcp__nixos__nix tool for nix-dev and NixHub sources.:
 
 NIX-DEV SEARCH:
 - action=search, source=nix-dev, query=flakes, limit=5
@@ -287,8 +271,6 @@ NIXHUB ERRORS:
 - action=search, source=nixhub, query= (empty query - expect error)
 - action=info, source=nixhub, query= (empty query - expect error)
 - action=options, source=nixhub, query=test (expect error)
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
 
 ---
@@ -296,7 +278,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 ### Group 7: Cache Action Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix tool cache action (binary cache status). Run EVERY test below:
+Test the mcp__nixos__nix tool cache action (binary cache status).:
 
 BASIC:
 - action=cache, query=hello
@@ -328,8 +310,6 @@ ERRORS:
 
 OUTPUT VERIFICATION:
 - Verify cached packages show: Store path, Status (CACHED), Download size, Unpacked size, Compression
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
 ```
 
 ---
@@ -337,7 +317,7 @@ Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for e
 ### Group 8: nix_versions Tool Tests
 **Subagent prompt:**
 ```
-Test the mcp__nixos__nix_versions tool. Run EVERY test below:
+Test the mcp__nixos__nix_versions tool.:
 
 BASIC:
 - package=python, limit=3
@@ -361,42 +341,13 @@ OUTPUT VERIFICATION:
 - Verify output includes: Package name, License (if available), Homepage (if available)
 - Verify output includes: Programs list (if available), Total versions count
 - Verify each version shows: Version number, Updated date, Platform summary, Commit hash
-
-Return a markdown table with Test | Expected | Actual | Status (PASS/FAIL) for each test.
-```
-
----
-
-## Subagent Output Format (REQUIRED)
-
-Each subagent MUST return results in this EXACT format:
-
-```markdown
-## [Group Name] Test Results
-
-### Summary
-- Total Tests: X
-- Passed: X
-- Failed: X
-
-### Detailed Results
-
-| # | Test | Expected | Actual | Status |
-|---|------|----------|--------|--------|
-| 1 | `action=search, source=X, query=Y` | Results found | Found N results | PASS |
-| 2 | `action=info, source=X, query=Y` | Package info | Package: name... | PASS |
-| 3 | `action=X, query=nonexistent` | NOT_FOUND error | Error (NOT_FOUND) | PASS |
-| 4 | `action=X, source=invalid` | Error message | Unexpected result | FAIL |
-
-### Failed Tests Detail (if any)
-- Test #4: Expected "Error message" but got "Unexpected result"
 ```
 
 ---
 
 ## Final Summary Requirements
 
-After ALL 8 subagents complete, compile a FINAL SUMMARY in this EXACT format:
+Compile the subagent results into this report:
 
 ```markdown
 # MCP NixOS Tools Test Report
@@ -431,16 +382,3 @@ After ALL 8 subagents complete, compile a FINAL SUMMARY in this EXACT format:
 
 - List any suggested fixes or improvements
 ```
-
----
-
-## Execution Checklist
-
-Before completing, verify:
-- [ ] All 8 subagents were launched in parallel
-- [ ] Each subagent ran ALL tests in its group
-- [ ] Each subagent returned a properly formatted results table
-- [ ] Final summary includes counts from ALL 8 groups
-- [ ] All failed tests are documented with expected vs actual
-
-**DO NOT SKIP ANY TESTS. ALL 8 GROUPS MUST BE EXECUTED.**
