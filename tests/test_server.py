@@ -1422,6 +1422,99 @@ class TestNoogleFunctions:
         assert "Source:" in result
 
     @patch("mcp_nixos.caches.requests.get")
+    def test_info_noogle_includes_definition_and_normalizes_source_position(self, mock_get):
+        """Issue #223 + source position drift: surface lambda_expr/attr_expr and real position fields."""
+        from mcp_nixos.server import _info_noogle, noogle_cache
+
+        store_file = (
+            "/nix/store/fn8057b9ah2hpjcb1yrzfv1fvq2vkfbi-source/pkgs/build-support/trivial-builders/default.nix"
+        )
+        mock_resp = Mock()
+        mock_resp.json.return_value = {
+            "data": [
+                {
+                    "meta": {
+                        "title": "pkgs.writeShellApplication",
+                        "path": ["pkgs", "writeShellApplication"],
+                        "aliases": [],
+                        "attr_position": {"file": store_file, "line": 275},
+                        "attr_expr": "writeShellApplication",
+                        "lambda_position": {"file": store_file, "line": 276},
+                        "lambda_expr": "{ name, text, runtimeInputs ? [ ] }: writeTextFile { inherit name text; }",
+                    },
+                    "content": {
+                        "content": "or https://nixos.org/manual/nixpkgs/unstable/#trivial-builder-writeShellApplication",
+                    },
+                },
+                {
+                    "meta": {
+                        "title": "lib.attrsets.mapAttrs",
+                        "path": ["lib", "attrsets", "mapAttrs"],
+                        "aliases": [],
+                        "attr_expr": "mapAttrs = builtins.mapAttrs;",
+                        "lambda_expr": None,
+                    },
+                    "content": {
+                        "content": "Apply a function.",
+                        "source": {
+                            "position": {
+                                "file": "/nix/store/abc123-source/lib/attrsets.nix",
+                                "line": 1010,
+                            }
+                        },
+                    },
+                },
+            ],
+            "builtinTypes": {},
+        }
+        mock_resp.raise_for_status = Mock()
+        mock_get.return_value = mock_resp
+        noogle_cache._data = None
+        noogle_cache._builtin_types = None
+
+        res1 = _info_noogle("pkgs.writeShellApplication")
+        assert "Definition:\n{ name, text, runtimeInputs ? [ ] }: writeTextFile { inherit name text; }" in res1
+        assert "Source: pkgs/build-support/trivial-builders/default.nix:276" in res1
+        assert "/nix/store/" not in res1
+
+        res2 = _info_noogle("lib.attrsets.mapAttrs")
+        assert "Definition:\nmapAttrs = builtins.mapAttrs;" in res2
+        assert "Source: lib/attrsets.nix:1010" in res2
+
+    @patch("mcp_nixos.caches.requests.get")
+    def test_info_noogle_preserves_placeholders_and_code_blocks(self, mock_get):
+        """Noogle content is Markdown; angle-bracket placeholders and fenced code blocks must not be mangled."""
+        from mcp_nixos.server import _info_noogle, noogle_cache
+
+        md = (
+            'Create a `"-D<feature>:STRING=<value>"` string for `<nixpkgs>`.\n\n'
+            "```nix\n"
+            "mapAttrs (name: value: name)\n"
+            '  { x = "foo"; }\n'
+            "```"
+        )
+        mock_resp = Mock()
+        mock_resp.json.return_value = {
+            "data": [
+                {
+                    "meta": {"title": "lib.cmakeFeature", "path": ["lib", "cmakeFeature"], "aliases": []},
+                    "content": {"content": md},
+                }
+            ],
+            "builtinTypes": {},
+        }
+        mock_resp.raise_for_status = Mock()
+        mock_get.return_value = mock_resp
+        noogle_cache._data = None
+        noogle_cache._builtin_types = None
+
+        result = _info_noogle("lib.cmakeFeature")
+        assert "<feature>" in result
+        assert "<value>" in result
+        assert "<nixpkgs>" in result
+        assert '```nix\nmapAttrs (name: value: name)\n  { x = "foo"; }\n```' in result
+
+    @patch("mcp_nixos.caches.requests.get")
     def test_info_noogle_not_found(self, mock_get):
         """Test Noogle function not found."""
         from mcp_nixos.server import _info_noogle, noogle_cache
