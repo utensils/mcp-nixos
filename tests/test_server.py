@@ -786,6 +786,73 @@ class TestWikiFunctions:
         assert "highlighted" in result
 
     @patch("mcp_nixos.sources.wiki.requests.get")
+    def test_search_wiki_filters_translations_redirects_and_cleans_wikitext(self, mock_get):
+        """Translated subpages and redirect stubs are dropped; wikitext artifacts are cleaned."""
+        from mcp_nixos.server import _search_wiki
+
+        mock_resp = Mock()
+        mock_resp.json.return_value = {
+            "query": {
+                "search": [
+                    {
+                        "title": "Nvidia",
+                        "snippet": '#REDIRECT [[<span class="searchmatch">NVIDIA</span>]]',
+                        "wordcount": 2,
+                    },
+                    {"title": "Flakes/zh", "snippet": "Translated page", "wordcount": 1500},
+                    {"title": "Flakes/fr", "snippet": "Translated page", "wordcount": 1500},
+                    {
+                        "title": "Flakes",
+                        "snippet": "...ber=13.8|title=Experimental Features|subsection=xp-feature-flakes",
+                        "wordcount": 3500,
+                    },
+                    {
+                        "title": "NVIDIA",
+                        "snippet": (
+                            "<translate><!--T:1--> See [[OpenGL|Graphics]] and "
+                            "=== Kernel modules === with '''drivers'''.</translate>"
+                        ),
+                        "wordcount": 3500,
+                    },
+                ]
+            }
+        }
+        mock_resp.raise_for_status = Mock()
+        mock_get.return_value = mock_resp
+
+        result = _search_wiki("nvidia", 5)
+        assert "Found 2 wiki articles" in result
+        assert "* Flakes\n" in result
+        assert "* NVIDIA\n" in result
+        assert "Flakes/zh" not in result
+        assert "Flakes/fr" not in result
+        assert "#REDIRECT" not in result
+        assert "subsection=" not in result
+        assert "<!--T:1-->" not in result
+        assert "<translate>" not in result
+        assert "See Graphics and Kernel modules with drivers." in result
+
+    @patch("mcp_nixos.sources.wiki.requests.get")
+    def test_search_wiki_falls_back_when_all_results_filtered(self, mock_get):
+        """If every hit is a redirect or translation, fall back instead of returning empty."""
+        from mcp_nixos.server import _search_wiki
+
+        mock_resp = Mock()
+        mock_resp.json.return_value = {
+            "query": {
+                "search": [
+                    {"title": "Nvidia", "snippet": "#REDIRECT [[NVIDIA]]", "wordcount": 2},
+                ]
+            }
+        }
+        mock_resp.raise_for_status = Mock()
+        mock_get.return_value = mock_resp
+
+        result = _search_wiki("Nvidia", 5)
+        assert "Found 1 wiki articles" in result
+        assert "* Nvidia" in result
+
+    @patch("mcp_nixos.sources.wiki.requests.get")
     def test_info_wiki_success(self, mock_get):
         """Wiki info renders section 0 via action=parse and strips page chrome."""
         from mcp_nixos.server import _info_wiki
