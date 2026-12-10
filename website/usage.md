@@ -177,6 +177,77 @@ type resolution. Pi runs it either way.
 
 </UsageOption>
 
+## Client Setup {#client-setup}
+
+Already know which AI client you live in? Copy the snippet for yours and get back to
+rebuilding your system.
+
+### Claude Code & Claude Desktop {#client-claude}
+
+<UsageOption title="For Claude users" note="Works identically in Claude Code (CLI) and Claude Desktop.">
+
+Add it in one command with Claude Code:
+
+```bash
+# uvx (recommended)
+claude mcp add nixos -- uvx mcp-nixos
+
+# Or with Nix
+claude mcp add nixos -- nix run github:utensils/mcp-nixos --
+```
+
+For project-local config, paste the standard `mcpServers` JSON from Options 1–3 into
+`.mcp.json` at your repo root (or `claude_desktop_config.json` for Claude Desktop).
+
+</UsageOption>
+
+### Google Antigravity {#client-antigravity}
+
+<UsageOption title="For Antigravity users" alt note="Speaks both STDIO and Streamable HTTP (/mcp) out of the box.">
+
+Register it with `agy` in one line:
+
+```bash
+# uvx (recommended)
+agy mcp add nixos uvx mcp-nixos
+
+# Or with Nix
+agy mcp add nixos -- nix run github:utensils/mcp-nixos --
+
+# Or Streamable HTTP
+agy mcp add nixos http://127.0.0.1:8000/mcp
+```
+
+Or add the standard `mcpServers` JSON to `~/.gemini/config/mcp_config.json` (global) or
+`.agents/mcp_config.json` (workspace). Manage it anytime with `/mcp` in the CLI or
+**Customizations → Installed → MCP Servers** in the Antigravity App.
+
+</UsageOption>
+
+### OpenAI Codex {#client-codex}
+
+<UsageOption title="For Codex users" note="CLI and IDE extensions share ~/.codex/config.toml, so set it once.">
+
+Add it from the terminal:
+
+```bash
+# uvx (recommended)
+codex mcp add nixos -- uvx mcp-nixos
+
+# Or with Nix
+codex mcp add nixos -- nix run github:utensils/mcp-nixos --
+```
+
+Or add it directly to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.nixos]
+command = "uvx"
+args = ["mcp-nixos"]
+```
+
+</UsageOption>
+
 ## The Tools {#the-tools}
 
 Just two. We consolidated 17 tools into 2 because your AI's context window isn't infinite.

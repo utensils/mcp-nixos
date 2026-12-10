@@ -88,6 +88,59 @@ Stateless HTTP (disables per-client session state):
 MCP_NIXOS_TRANSPORT=http MCP_NIXOS_STATELESS_HTTP=1 mcp-nixos
 ```
 
+### Client Setup: Claude, Antigravity & Codex
+
+#### Claude Code & Claude Desktop
+
+Add via the Claude Code CLI:
+
+```bash
+# uvx (recommended)
+claude mcp add nixos -- uvx mcp-nixos
+
+# Or with Nix
+claude mcp add nixos -- nix run github:utensils/mcp-nixos --
+```
+
+For project-local sharing, drop the standard `mcpServers` JSON into `.mcp.json` at the repo root (or `claude_desktop_config.json` for Claude Desktop).
+
+#### Google Antigravity
+
+Add via the Antigravity CLI (`agy`):
+
+```bash
+# uvx (recommended)
+agy mcp add nixos uvx mcp-nixos
+
+# Or with Nix
+agy mcp add nixos -- nix run github:utensils/mcp-nixos --
+
+# Or Streamable HTTP
+agy mcp add nixos http://127.0.0.1:8000/mcp
+```
+
+Or add the standard `mcpServers` JSON directly to `~/.gemini/config/mcp_config.json` (global) or `.agents/mcp_config.json` (workspace). You can also manage connected servers interactively with `/mcp` in Antigravity CLI or **Customizations → Installed → MCP Servers** in the Antigravity App.
+
+#### OpenAI Codex
+
+Add via the Codex CLI:
+
+```bash
+# uvx (recommended)
+codex mcp add nixos -- uvx mcp-nixos
+
+# Or with Nix
+codex mcp add nixos -- nix run github:utensils/mcp-nixos --
+```
+
+Or add directly to `~/.codex/config.toml` (shared by the Codex CLI and IDE extensions):
+
+```toml
+[mcp_servers.nixos]
+command = "uvx"
+args = ["mcp-nixos"]
+```
+
 ### Option 5: Pi Coding Agent
 
 [Pi](https://www.npmjs.com/package/@mariozechner/pi-coding-agent) does not speak MCP natively. Two supported paths:
