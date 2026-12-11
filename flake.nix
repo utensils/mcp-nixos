@@ -226,28 +226,46 @@
               inherit (pkgs) lib;
               scoped = self.packages.${system}.mcp-nixos.pythonPackages.fastmcp.version;
               global = pkgs.python3Packages.fastmcp.version;
-              bare = import nixpkgs { inherit system; };
+              # nixpkgs may mark its own older fastmcp-slim broken (e.g. 3.4.7
+              # against mcp 2.3.0), so allowBroken when comparing drvPaths for
+              # untouched consumer packages while still building `consumer`
+              # below with strict defaults (allowBroken = false).
+              bare = import nixpkgs {
+                inherit system;
+                config.allowBroken = true;
+              };
               vanilla = import nixpkgs {
                 inherit system;
                 overlays = [ self.overlays.default ];
               };
+              vanillaFastmcp =
+                (import nixpkgs {
+                  inherit system;
+                  config.allowBroken = true;
+                  overlays = [ self.overlays.default ];
+                }).python3Packages.fastmcp;
               consumer = vanilla.mcp-nixos;
               consumerFastmcp = consumer.pythonPackages.fastmcp.version;
+              consumerMcp = consumer.pythonPackages.mcp.version;
               consumerStarlette = consumer.pythonPackages.starlette.version;
               ok = v: lib.versionAtLeast v "4";
+              mcpFloor = if lib.versionAtLeast consumerFastmcp "4.2.0" then "2.3.0" else "2.0.0";
             in
             assert lib.assertMsg (ok scoped) "mcp-nixos builds against fastmcp ${scoped}, expected >= 4";
             assert lib.assertMsg (ok global) "overlays.fastmcp4 yielded fastmcp ${global}, expected >= 4";
             assert lib.assertMsg (ok consumerFastmcp)
               "overlays.default builds mcp-nixos against fastmcp ${consumerFastmcp}, expected >= 4";
+            assert lib.assertMsg (lib.versionAtLeast consumerMcp mcpFloor)
+              "overlays.default builds mcp-nixos against mcp ${consumerMcp}, expected >= ${mcpFloor}";
             assert lib.assertMsg (lib.versionAtLeast consumerStarlette "1.0.1")
               "overlays.default builds mcp-nixos against starlette ${consumerStarlette}, expected >= 1.0.1";
             assert lib.assertMsg (
-              vanilla.python3Packages.fastmcp.drvPath == bare.python3Packages.fastmcp.drvPath
-            ) "overlays.default must not replace python3Packages.fastmcp in the consumer's package set";
+              vanillaFastmcp.drvPath == bare.python3Packages.fastmcp.drvPath
+              && vanilla.python3Packages.mcp.drvPath == bare.python3Packages.mcp.drvPath
+            ) "overlays.default must not replace python3Packages.fastmcp or mcp in the consumer's package set";
             pkgs.runCommand "fastmcp4-overlay-check" { inherit consumer; } ''
               echo "fastmcp ${scoped} (scoped), ${global} (overlay), ${consumerFastmcp} (consumer via $consumer)" > $out
-              echo "starlette ${consumerStarlette} (consumer)" >> $out
+              echo "mcp ${consumerMcp}, starlette ${consumerStarlette} (consumer)" >> $out
             '';
 
           packages = rec {
@@ -285,7 +303,7 @@
             default = mcp-nixos;
           };
 
-          formatter = pkgs.nixfmt-rfc-style;
+          formatter = pkgs.nixfmt;
 
           # Default dev shell — Python backend + docs tooling in one place.
           # Enter with: `nix develop`
@@ -303,7 +321,7 @@
               pkgs.git
               pkgs.gh
               pkgs.jq
-              pkgs.nixfmt-rfc-style
+              pkgs.nixfmt
             ];
 
             commands = [
@@ -387,9 +405,8 @@
                 name = "build";
                 help = "build the Python wheel + sdist into dist/";
                 # --no-isolation: use the hatchling pinned by this flake instead of
-                # letting `build` fetch the newest one from PyPI. Recent hatchling
-                # releases emit Metadata-Version 2.5, which `twine check` — and
-                # PyPI's upload API — still reject.
+                # fetching build deps from PyPI. Core Metadata 2.4 is pinned in
+                # pyproject.toml so `twine check` accepts wheels from hatchling >= 1.32.
                 command = "cd \"$PRJ_ROOT\" && python -m build --no-isolation \"$@\"";
               }
               {

@@ -16,8 +16,7 @@ from packaging.version import Version
 
 @pytest.mark.unit
 def test_fastmcp_major_version_is_at_least_4() -> None:
-    major = int(version("fastmcp").split(".")[0])
-    assert major >= 4, f"expected FastMCP >= 4, got {version('fastmcp')}"
+    assert Version(version("fastmcp")).major >= 4, f"expected FastMCP >= 4, got {version('fastmcp')}"
 
 
 @pytest.mark.unit

@@ -8,14 +8,14 @@
 
 buildPythonPackage rec {
   pname = "httpcore2";
-  version = "2.12.0";
+  version = "2.18.1";
   format = "wheel";
 
   src = fetchPypi {
     inherit pname version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-fgQljOAQE9fWFeW5EKOyf6yTfXqVA4In55ZStLo7TOs=";
+    hash = "sha256-fvoqK7buHEmYWSdiUuZQg7esQ0+Xgalsmm1xeLnuwlI=";
   };
 
   dependencies = [

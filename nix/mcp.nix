@@ -22,14 +22,14 @@ buildPythonPackage rec {
   # mcp pins mcp-types to the exact same version: keep this in sync with
   # nix/mcp-types.nix. Pinned here (rather than inherited) so the hash below
   # can never be paired with a different version.
-  version = "2.1.1";
+  version = "2.3.0";
   format = "wheel";
 
   src = fetchPypi {
     inherit pname version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-HGwxxdZHHFjbdq86+K9n9G0R0B8KWQd9CjCMvbPT6RU=";
+    hash = "sha256-3QxEwInRZFPorjGjh3oAVNeiMUyqqB9eBUG5sXNLI3c=";
   };
 
   dependencies = [

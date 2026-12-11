@@ -8,7 +8,7 @@
 
 buildPythonPackage rec {
   pname = "sse-starlette";
-  version = "3.2.0";
+  version = "3.7.1";
   format = "wheel";
 
   src = fetchPypi {
@@ -16,7 +16,7 @@ buildPythonPackage rec {
     inherit version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-WHaVS9UZIPws1Ruu5HoIDriKN7W3hOYVq7Cyg/gBzb8=";
+    hash = "sha256-wbs68FCMbCTNSrYlcEdlS77AFFakJL7TazboAgzXo38=";
   };
 
   dependencies = [

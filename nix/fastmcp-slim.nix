@@ -11,13 +11,14 @@
   rich,
   typing-extensions,
   # client / server extras (fastmcp always installs both)
-  authlib,
+  certifi,
   cyclopts,
   exceptiongroup,
   griffelib,
   httpx2,
   joserfc,
   jsonref,
+  jsonschema,
   jsonschema-path,
   mcp,
   openapi-pydantic,
@@ -36,7 +37,7 @@
 
 buildPythonPackage rec {
   pname = "fastmcp-slim";
-  version = "4.0.2";
+  version = "4.2.8";
   format = "wheel";
 
   src = fetchPypi {
@@ -44,7 +45,7 @@ buildPythonPackage rec {
     inherit version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-a9W1iFYo9zJj+iJH6h0m5KUUSZpuB57j40DNA6f+Xtg=";
+    hash = "sha256-Yy0Q48XpQ2yd7/hwRVnk5pWnP1C40bBU21bl3o3ScEA=";
   };
 
   dependencies = [
@@ -68,22 +69,22 @@ buildPythonPackage rec {
         starlette
       ];
       clientExtra = [
-        authlib
         py-key-value-aio
       ]
       ++ mcpExtra
       ++ py-key-value-aio.optional-dependencies.filetree
-      ++ py-key-value-aio.optional-dependencies.keyring
       ++ py-key-value-aio.optional-dependencies.memory;
     in
     {
       mcp = mcpExtra;
       client = clientExtra;
       server = [
+        certifi
         cyclopts
         griffelib
         joserfc
         jsonref
+        jsonschema
         jsonschema-path
         openapi-pydantic
         packaging

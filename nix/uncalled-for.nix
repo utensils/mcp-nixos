@@ -6,7 +6,7 @@
 
 buildPythonPackage rec {
   pname = "uncalled-for";
-  version = "0.4.0";
+  version = "0.6.4";
   format = "wheel";
 
   src = fetchPypi {
@@ -14,7 +14,7 @@ buildPythonPackage rec {
     inherit version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-FsS7MzdTLkvVVprcGSKFl2861TBUAiVtNMZ6ErXJaL0=";
+    hash = "sha256-QZZ8m1HWf1DpgzH+E3/k19YUNJjA2mZsS3bh8akP3NQ=";
   };
 
   pythonImportsCheck = [ "uncalled_for" ];

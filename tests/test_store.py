@@ -15,12 +15,18 @@ nix_fn = getattr(nix, "fn", nix)
 
 
 def _pick_real_store_dir() -> str | None:
-    """Return an existing /nix/store/<entry> directory, or None if not available."""
+    """Return an existing, readable /nix/store/<entry> directory, or None if not available."""
     if not os.path.isdir("/nix/store"):
         return None
     for entry in os.listdir("/nix/store"):
+        if entry.startswith("."):
+            continue
         candidate = f"/nix/store/{entry}"
         if os.path.isdir(candidate) and not os.path.islink(candidate):
+            try:
+                os.listdir(candidate)
+            except OSError:
+                continue
             return candidate
     return None
 
@@ -151,15 +157,19 @@ class TestStoreLsRealPath:
         if not os.path.isdir("/nix/store"):
             pytest.skip("/nix/store not available")
         big_dir = None
-        for entry in sorted(os.listdir("/nix/store"))[:50]:
+        checked_dirs = 0
+        for entry in sorted(e for e in os.listdir("/nix/store") if not e.startswith(".")):
             candidate = os.path.join("/nix/store", entry)
-            if os.path.isdir(candidate):
+            if os.path.isdir(candidate) and not os.path.islink(candidate):
+                checked_dirs += 1
                 try:
                     if len(os.listdir(candidate)) >= 2:
                         big_dir = candidate
                         break
                 except OSError:
                     continue
+                if checked_dirs >= 50:
+                    break
         if big_dir is None:
             pytest.skip("no /nix/store entry with 2+ children found")
 
