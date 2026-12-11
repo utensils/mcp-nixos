@@ -7,14 +7,14 @@
 
 buildPythonPackage rec {
   pname = "fastmcp";
-  version = "4.0.2";
+  version = "4.2.8";
   format = "wheel";
 
   src = fetchPypi {
     inherit pname version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-kHXmSpRjStZglx7RQ3TIe+BvKhapIQKMqHmH5qovO/o=";
+    hash = "sha256-vRVuAvNzUQz3e9fJ4rhdtYtd12Kk7Qo0M+LQJ4Hu8rg=";
   };
 
   # fastmcp 4 is a thin shim over fastmcp-slim[client,server].

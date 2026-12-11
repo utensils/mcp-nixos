@@ -8,12 +8,17 @@
   aiofile,
   anyio,
   cachetools,
-  keyring,
+  cryptography ? null,
+  diskcache ? null,
+  keyring ? null,
+  pathvalidate ? null,
+  pydantic ? null,
+  redis ? null,
 }:
 
 buildPythonPackage rec {
   pname = "py-key-value-aio";
-  version = "0.4.5";
+  version = "0.4.6";
   format = "wheel";
 
   src = fetchPypi {
@@ -21,7 +26,7 @@ buildPythonPackage rec {
     inherit version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-q4Yq28uMclR9HFeCHyLLu3GrhlCQOclvNukU4DNsjdc=";
+    hash = "sha256-ggswx5WfxzjqPQAWDNsQzSWPUeOHN7Kt1TDe/uod7Xc=";
   };
 
   dependencies = [
@@ -29,14 +34,23 @@ buildPythonPackage rec {
     typing-extensions
   ];
 
-  # Only the extras fastmcp-slim[client] asks for.
+  # Extras fastmcp-slim[client] asks for (filetree, memory) plus common extras
+  # referenced by nixpkgs packages like pydocket (redis) when overlays.fastmcp4
+  # is applied set-wide.
   optional-dependencies = {
+    disk = lib.filter (p: p != null) [
+      diskcache
+      pathvalidate
+    ];
     filetree = [
       aiofile
       anyio
     ];
-    keyring = [ keyring ];
+    keyring = lib.optional (keyring != null) keyring;
     memory = [ cachetools ];
+    pydantic = lib.optional (pydantic != null) pydantic;
+    redis = lib.optional (redis != null) redis;
+    wrappers-encryption = lib.optional (cryptography != null) cryptography;
   };
 
   pythonRelaxDeps = true;

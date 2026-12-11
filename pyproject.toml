@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [project]
@@ -20,7 +20,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
-    # "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
     "fastmcp>=4.0.0",
@@ -48,6 +48,14 @@ win = [
 
 [project.scripts]
 mcp-nixos = "mcp_nixos.server:main"
+
+# Pin Core Metadata 2.4 for both sdist and wheel: hatchling >= 1.32 defaults to
+# 2.5, which twine < 7 (and older pkginfo/PyPI tooling) still rejects.
+[tool.hatch.build.targets.sdist]
+core-metadata-version = "2.4"
+
+[tool.hatch.build.targets.wheel]
+core-metadata-version = "2.4"
 
 [tool.ruff]
 line-length = 120

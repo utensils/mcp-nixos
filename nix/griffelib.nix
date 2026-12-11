@@ -6,14 +6,14 @@
 
 buildPythonPackage rec {
   pname = "griffelib";
-  version = "2.2.0";
+  version = "2.4.1";
   format = "wheel";
 
   src = fetchPypi {
     inherit pname version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-1xw7wrvtn5WEiGNP54i4Q6n3BdbSg4yjLNbCXutk38Q=";
+    hash = "sha256-drxWL5Nq0c4ZjSz20HMb1ckqfZNLae+CjvIu4P/bYs4=";
   };
 
   pythonImportsCheck = [ "griffe" ];

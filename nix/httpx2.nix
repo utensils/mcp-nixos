@@ -14,14 +14,14 @@ buildPythonPackage rec {
   # httpx2 and httpcore2 are released together from one repo and one tag: keep
   # this in sync with nix/httpcore2.nix. Pinned here (rather than inherited) so
   # the hash below can never be paired with a different version.
-  version = "2.12.0";
+  version = "2.18.1";
   format = "wheel";
 
   src = fetchPypi {
     inherit pname version format;
     dist = "py3";
     python = "py3";
-    hash = "sha256-zItu7LhmHBRrj4mmDpdFbuCG6Rp4TtMaxFDDqeYT3TY=";
+    hash = "sha256-ckErPSSRtgKH7Q0mGxl+OxuIQhKiBUklzEhqjz2Hg3I=";
   };
 
   dependencies = [
