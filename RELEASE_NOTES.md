@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.0](https://github.com/utensils/mcp-nixos/compare/v3.1.2...v3.2.0) (2026-12-19)
+
+
+### Features
+
+* **skills:** expose scoped Agent Skills over MCP (SEP-2640) ([#232](https://github.com/utensils/mcp-nixos/issues/232)) ([ad68af6](https://github.com/utensils/mcp-nixos/commit/ad68af604137fbcb8c810c461722543dc632ce2a))
+
 ## [3.1.2](https://github.com/utensils/mcp-nixos/compare/v3.1.1...v3.1.2) (2026-12-10)
 
 
