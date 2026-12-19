@@ -15,6 +15,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastmcp import FastMCP
@@ -186,6 +187,28 @@ _SERVER_INSTRUCTIONS = (
 )
 
 mcp = FastMCP("mcp-nixos", version=__version__, instructions=_SERVER_INSTRUCTIONS)
+
+
+def _register_skills(server: FastMCP, skills_dir: Path | None = None) -> bool:
+    """Register bundled Agent Skills over MCP (SEP-2640) on FastMCP >= 4.2.
+
+    Falls back cleanly on FastMCP 4.0/4.1 (which lack ``fastmcp.skills.provider``)
+    so downstream packagers tracking ``fastmcp>=4.0.0`` keep working unchanged.
+    """
+    try:
+        from fastmcp.skills.provider import SkillsDirectoryProvider
+    except ImportError:
+        return False
+
+    root = skills_dir if skills_dir is not None else Path(__file__).parent / "skills"
+    if not root.is_dir():
+        return False
+
+    server.add_provider(SkillsDirectoryProvider(root))
+    return True
+
+
+_SKILLS_ENABLED = _register_skills(mcp)
 
 
 _TRUE_TOKENS = {"1", "true", "yes", "y", "on"}
