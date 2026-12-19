@@ -47,11 +47,13 @@ let
   # meet their floors (fastmcp-slim: starlette >= 1.0.1 for CVE-2026-48710;
   # mcp: sse-starlette >= 3.0.0) for the consumer's pair to be kept.
   keepStarlette = satisfies "starlette" "1.0.1" null && satisfies "sse-starlette" "3.0.0" null;
-  # Once the consumer's nixpkgs ships fastmcp >= 4 alongside a safe starlette
-  # pair, pass the whole stack through untouched so this extension becomes a
-  # true no-op. Gating on keepStarlette avoids replacing starlette underneath a
-  # source-built fastmcp whose test suite pulls fastapi.
-  keepFastmcp = satisfies "fastmcp" "4.0.0" null && keepStarlette;
+  # Once the consumer's nixpkgs ships fastmcp >= 4.2 (with SEP-2640 skills
+  # support) alongside a safe starlette pair, pass the whole stack through
+  # untouched so this extension becomes a true no-op. Gating on 4.2 prevents
+  # nixpkgs PR #563493 (fastmcp 4.0.10) from silently disabling bundled MCP
+  # skills in flake/Docker builds; gating on keepStarlette avoids replacing
+  # starlette underneath a source-built fastmcp whose test suite pulls fastapi.
+  keepFastmcp = satisfies "fastmcp" "4.2.0" null && keepStarlette;
   # Packages released in lockstep (mcp pins mcp-types to its exact version,
   # httpx2 and httpcore2 share one tag) are kept or replaced as a pair so a
   # vendored wheel is never combined with the consumer's copy of its twin.

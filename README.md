@@ -55,7 +55,7 @@ Host, port, path, and stateless mode: see [environment variables](https://mcp-ni
 - **Package versions** with nixpkgs commits via [NixHub.io](https://www.nixhub.io)
 - **Binary cache status** from cache.nixos.org
 - **Local flake inputs** (needs the `nix` CLI) and **`/nix/store` paths** (needs a local store)
-- **Bundled Agent Skills** (`io.modelcontextprotocol/skills` / SEP-2640) — teaches MCP clients how to route lookups through `mcp-nixos`, verify module options before editing `.nix` files, and pin exact package versions via NixHub + binary cache checks
+- **Bundled Agent Skills** (`io.modelcontextprotocol/skills` / SEP-2640, FastMCP >= 4.2) — teaches MCP clients how to route lookups through `mcp-nixos`, verify module options before editing `.nix` files, and pin exact package versions via NixHub + binary cache checks
 
 ## The Tools
 

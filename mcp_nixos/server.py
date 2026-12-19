@@ -166,7 +166,8 @@ _SERVER_INSTRUCTIONS = (
     "NixHub, FlakeHub, cache.nixos.org) and is faster and more current than `nix search`, "
     "scraping search.nixos.org by hand, or running `gh api` against NixOS/nixpkgs.\n\n"
     "Trigger on any mention of a Nix package name, attribute path, NixOS / "
-    "home-manager / darwin option, channel name (unstable, 25.05, ...), flake input, "
+    "home-manager / darwin / nixvim / NVF option, nixpkgs lib function (Noogle), "
+    "channel name (unstable, stable, 26.11, 26.05, ...), flake input, "
     "or `/nix/store/` path. Use even when you think you know the answer — your training "
     "data lags nixpkgs by months.\n\n"
     "Two tools are exposed:\n"
@@ -201,7 +202,7 @@ def _register_skills(server: FastMCP, skills_dir: Path | None = None) -> bool:
         return False
 
     root = skills_dir if skills_dir is not None else Path(__file__).parent / "skills"
-    if not root.is_dir():
+    if not root.is_dir() or not any(root.rglob("SKILL.md")):
         return False
 
     server.add_provider(SkillsDirectoryProvider(root))
@@ -262,7 +263,9 @@ async def nix(
         "package, option. For flake-inputs, one of: list, ls, read. For store, one of: "
         "ls, read. Ignored by most other sources.",
     ] = "packages",
-    channel: Annotated[str, "NixOS channel: unstable (default), stable, or a release like 25.05."] = "unstable",
+    channel: Annotated[str, "NixOS channel: unstable (default), stable, or a release like 26.11 or 26.05."] = (
+        "unstable"
+    ),
     limit: Annotated[
         int,
         "Max results, 1-100. flake-inputs read and store read allow 1-2000 lines. "
@@ -274,9 +277,10 @@ async def nix(
     """Query NixOS, Home Manager, Darwin, FlakeHub, flakes, Nixvim, NVF, Wiki, nix.dev, Noogle, NixHub.
 
     Use this tool for anything touching nixpkgs, Nix channels, flakes, NixOS / home-manager /
-    darwin options, the binary cache, or /nix/store paths — even when you think you know the
-    answer. Your training data lags nixpkgs by months. Prefer this over `nix search`, scraping
-    search.nixos.org, or running `gh api` against NixOS/nixpkgs.
+    darwin / nixvim / NVF options, nixpkgs lib functions (Noogle), the binary cache, or /nix/store
+    paths — even when you think you know the answer. Your training data lags nixpkgs by months.
+    Prefer this over `nix search`, scraping search.nixos.org, or running `gh api` against
+    NixOS/nixpkgs.
 
     INTENTS → CALLS (copy the JSON shape exactly):
       "is package X in channel Y?"        → {"action": "info", "query": "X", "channel": "Y"}
@@ -290,7 +294,9 @@ async def nix(
       "darwin option for X"               → {"action": "search", "query": "X", "source": "darwin"}
       "nixvim option for X"               → {"action": "search", "query": "X", "source": "nixvim"}
       "NVF option for X"                  → {"action": "search", "query": "X", "source": "nvf"}
-      "what programs does pkg X provide?" → {"action": "search", "query": "X", "type": "programs"}
+      "which package provides binary X?"  → {"action": "search", "query": "X", "type": "programs"}
+      "what programs does pkg X ship?"    → {"action": "info", "query": "X", "source": "nixhub"}
+      "look up nixpkgs lib function X"    → {"action": "search", "query": "X", "source": "noogle"}
       "count packages/options"            → {"action": "stats"}
       "browse hm option tree under P"     → {"action": "browse", "query": "P", "source": "home-manager"}
       "does X have a binary cache?"       → {"action": "cache", "query": "X"}
@@ -535,7 +541,13 @@ async def nix_versions(
     version: Annotated[str, "Specific version to find"] = "",
     limit: Annotated[int, "1-50"] = 10,
 ) -> str:
-    """Get package version history from NixHub.io."""
+    """Get package version history from NixHub.io.
+
+    Returns nixpkgs commit hashes, attribute paths, release dates, and coarse OS platforms.
+    Pass a NixHub package name (e.g. "nodejs", "python"; search with
+    nix(action="search", source="nixhub", query=...) if unsure). Omit `version` to list
+    recent versions (up to `limit`, max 50).
+    """
     if not package or not package.strip():
         return error("Package name required")
     if not re.match(r"^[a-zA-Z0-9\-_.]+$", package):
