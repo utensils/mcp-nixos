@@ -4,10 +4,11 @@ on:
   push:
     branches: [ main ]
     paths-ignore:
-      - '**.md'
+      - '*.md'
       - 'docs/**'
       - 'website/**'
-      - '.github/*.md'
+      - '.claude/**'
+      - '.github/**/*.md'
       - 'LICENSE'
       - '.gitignore'
       - '.cursorrules'
@@ -16,10 +17,11 @@ on:
   pull_request:
     branches: [ main ]
     paths-ignore:
-      - '**.md'
+      - '*.md'
       - 'docs/**'
       - 'website/**'
-      - '.github/*.md'
+      - '.claude/**'
+      - '.github/**/*.md'
       - 'LICENSE'
       - '.gitignore'
       - '.cursorrules'
@@ -75,7 +77,21 @@ jobs:
         ls -la dist/
 
     - name: Validate package metadata
-      run: nix develop --command twine check dist/*
+      run: |
+        nix develop --command twine check dist/*
+        nix develop --command python -c '
+          import glob, zipfile
+          z = zipfile.ZipFile(glob.glob("dist/*.whl")[0])
+          names = set(z.namelist())
+          expected = {
+              "mcp_nixos/skills/mcp-nixos/SKILL.md",
+              "mcp_nixos/skills/mcp-nixos/references/recipes.md",
+              "mcp_nixos/skills/nixos-option-verification/SKILL.md",
+              "mcp_nixos/skills/nix-version-pinning/SKILL.md",
+          }
+          missing = expected - names
+          assert not missing, f"wheel missing bundled skills: {missing}"
+        '
 
   lint:
     runs-on: ubuntu-latest

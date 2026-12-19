@@ -20,6 +20,7 @@ It exposes two tools:
 | `mcp_nixos/caches.py` | Process-local caches (channels, HTML options, Nixvim, NVF, Noogle, nix.dev) |
 | `mcp_nixos/utils.py` | HTML parsing, formatting, `_validate_store_path` |
 | `mcp_nixos/sources/` | One module per source (see below) |
+| `mcp_nixos/skills/` | Bundled Agent Skills exposed over MCP (`io.modelcontextprotocol/skills` / SEP-2640) on FastMCP >= 4.2 |
 | `tests/` | pytest; markers in `pyproject.toml` and `tests/conftest.py` |
 | `website/` | VitePress site; builds to `website/out/`, deployed by `deploy-website.yml` |
 | `.pi/` | Pi Coding Agent extension (Pi has no MCP); calls tool functions in a Python subprocess |
