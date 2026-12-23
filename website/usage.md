@@ -302,6 +302,7 @@ nix_versions(package="nodejs", version="20.0.0")
 | `MCP_NIXOS_PORT` | HTTP bind port | `8000` |
 | `MCP_NIXOS_PATH` | HTTP MCP endpoint path | `/mcp` |
 | `MCP_NIXOS_STATELESS_HTTP` | Set to `1` to disable per-client session state | unset |
+| `ELASTICSEARCH_URL` | NixOS search backend | `https://search.nixos.org/backend` |
 
 ::: info Still confused?
 Good news: that's what the AI is for. Just ask it.

@@ -83,6 +83,7 @@ Without Nix: `uv sync --extra dev`, then `uv run mcp-nixos`.
 | `MCP_NIXOS_PORT` | `8000` | HTTP port |
 | `MCP_NIXOS_PATH` | `/mcp` | HTTP endpoint path (absolute) |
 | `MCP_NIXOS_STATELESS_HTTP` | unset | `1` disables per-client session state |
+| `ELASTICSEARCH_URL` | `https://search.nixos.org/backend` | NixOS search backend |
 
 ## Commits and releases
 

@@ -1,6 +1,8 @@
 """Tests for the main entry point in server module."""
 
 import os
+import subprocess
+import sys
 from inspect import signature
 from unittest.mock import patch
 
@@ -161,3 +163,16 @@ class TestMainTransport:
         with patch.dict(os.environ, {"MCP_NIXOS_TRANSPORT": "http", "MCP_NIXOS_PATH": path}):
             with pytest.raises(SystemExit, match="1"):
                 main()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("http://localhost:9200/", "http://localhost:9200"), ("", "https://search.nixos.org/backend")],
+)
+def test_elasticsearch_url(value, expected):
+    # A subprocess, because reloading config would replace APIError for later tests.
+    code = "from mcp_nixos.config import NIXOS_API; print(NIXOS_API)"
+    env = {**os.environ, "ELASTICSEARCH_URL": value}
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == expected
