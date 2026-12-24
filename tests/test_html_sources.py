@@ -14,7 +14,7 @@ from mcp_nixos.sources.base import (
     _search_html_options,
     _stats_html_options,
 )
-from mcp_nixos.utils import _extract_option_fields, score_option_match
+from mcp_nixos.utils import _extract_inline_text, _extract_option_fields, score_option_match
 
 # The GH #190 scenario: alphabetically-earlier substring matches used to crowd
 # out the programs.git.* namespace for the query "git".
@@ -377,3 +377,55 @@ class TestDocbookTypeParsing:
 
         search = _search_html_options(cache, "newver", 5)
         assert ("A" * 200) + "..." in search
+
+
+@pytest.mark.unit
+class TestExtractInlineText:
+    """Direct unit tests for block boundaries and non-content node handling."""
+
+    @pytest.mark.parametrize(
+        ("html", "expected"),
+        [
+            ("<p>Enable<br/>logging with <code>foo</code>.</p>", "Enable logging with foo."),
+            (
+                "<p>Use (<code>foo</code>), <em>bar</em>, <strong>baz</strong>, "
+                "and <a href='#'><span>qux</span></a>.</p>",
+                "Use (foo), bar, baz, and qux.",
+            ),
+            ("<dd><p>First</p><p>Second</p></dd>", "First Second"),
+            ("<dd><p>First</p>Second</dd>", "First Second"),
+            ("<dd>First<p>Second</p></dd>", "First Second"),
+            ("<li><p>Intro:</p><pre><code>foo = 1;</code></pre></li>", "Intro: foo = 1;"),
+            ("<li>First<ul><li>Second</li><li>Third</li></ul></li>", "First Second Third"),
+            ("<li><p>First</p><ul><li>Second</li><li>Third</li></ul></li>", "First Second Third"),
+            ("<dd><div>First</div><div>Second</div></dd>", "First Second"),
+            ("<dd><p>Before</p><blockquote>Quoted</blockquote>After</dd>", "Before Quoted After"),
+            ("<dd><dl><dt>Term</dt><dd>Desc</dd></dl></dd>", "Term Desc"),
+            (
+                "<dd>Intro<table><caption>Title</caption><tr><th>Key</th><th>Val</th></tr><tr><td>a</td><td>b</td></tr></table></dd>",
+                "Intro Title Key Val a b",
+            ),
+            ("<dd><details><summary>Sum</summary>Body</details>After</dd>", "Sum Body After"),
+            ("<dd><section>Sec1</section><section>Sec2</section><hr/>End</dd>", "Sec1 Sec2 End"),
+            ("<p>Hello&nbsp;<code>world</code><!-- ignored -->!</p>", "Hello world!"),
+            ("<p>Hello <![CDATA[world]]></p>", "Hello world"),
+            ("<p>Hello<script>ignored()</script><style>p{}</style> world</p>", "Hello world"),
+            ("<p>foo<template><p>Hidden</p></template>bar</p>", "foobar"),
+        ],
+    )
+    def test_inline_text_boundaries_and_node_types(self, html: str, expected: str):
+        from bs4 import BeautifulSoup
+        from bs4.element import Tag
+
+        tag = BeautifulSoup(html, "html.parser").find()
+        assert isinstance(tag, Tag)
+        assert _extract_inline_text(tag) == expected
+
+    def test_deeply_nested_html_does_not_hit_recursion_limit(self):
+        from bs4 import BeautifulSoup
+        from bs4.element import Tag
+
+        html = "<div>" * 1200 + "ok" + "</div>" * 1200
+        tag = BeautifulSoup(html, "html.parser").find()
+        assert isinstance(tag, Tag)
+        assert _extract_inline_text(tag) == "ok"

@@ -7,7 +7,7 @@ from typing import Any, TypedDict
 
 import requests
 from bs4 import BeautifulSoup
-from bs4.element import NavigableString, Tag
+from bs4.element import CData, NavigableString, PageElement, Tag
 
 from .config import DocumentParseError
 
@@ -91,13 +91,68 @@ def _extract_heading_option_name(node: Tag) -> str:
     return "".join(parts).strip()
 
 
+_INLINE_BREAK_TAGS = frozenset(
+    {
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "br",
+        "caption",
+        "dd",
+        "details",
+        "div",
+        "dl",
+        "dt",
+        "figcaption",
+        "figure",
+        "footer",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hr",
+        "li",
+        "main",
+        "nav",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "summary",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+        "ul",
+    }
+)
+_INLINE_SKIP_TAGS = frozenset({"script", "style", "template"})
+_INLINE_TEXT_TYPES = (NavigableString, CData)
+
+
 def _extract_inline_text(tag: Tag) -> str:
-    """Extract readable inline text from a paragraph without splitting around <code>."""
-    parts = []
-    for node in tag.descendants:
-        if isinstance(node, Tag) and node.name in {"br", "p"}:
+    """Extract readable text without splitting inline tags like <code>."""
+    parts: list[str] = []
+    stack: list[PageElement | None] = list(reversed(tag.contents))
+    while stack:
+        node = stack.pop()
+        if node is None:
             parts.append(" ")
-        elif type(node) is NavigableString:
+        elif isinstance(node, Tag):
+            if node.name in _INLINE_SKIP_TAGS:
+                continue
+            if node.name in _INLINE_BREAK_TAGS:
+                parts.append(" ")
+                stack.append(None)
+            stack.extend(reversed(node.contents))
+        elif type(node) in _INLINE_TEXT_TYPES:
             parts.append(str(node))
     return " ".join("".join(parts).split())
 
