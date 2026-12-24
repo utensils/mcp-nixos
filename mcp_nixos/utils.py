@@ -7,7 +7,7 @@ from typing import Any, TypedDict
 
 import requests
 from bs4 import BeautifulSoup
-from bs4.element import NavigableString, Tag
+from bs4.element import CData, NavigableString, Tag
 
 from .config import DocumentParseError
 
@@ -91,14 +91,48 @@ def _extract_heading_option_name(node: Tag) -> str:
     return "".join(parts).strip()
 
 
+_INLINE_BREAK_TAGS = frozenset(
+    {
+        "br",
+        "p",
+        "div",
+        "li",
+        "dt",
+        "dd",
+        "pre",
+        "blockquote",
+        "tr",
+        "td",
+        "th",
+        "hr",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+    }
+)
+_INLINE_TEXT_TYPES = (NavigableString, CData)
+
+
 def _extract_inline_text(tag: Tag) -> str:
-    """Extract readable inline text from a paragraph without splitting around <code>."""
-    parts = []
-    for node in tag.descendants:
-        if isinstance(node, Tag) and node.name in {"br", "p"}:
-            parts.append(" ")
-        elif type(node) is NavigableString:
-            parts.append(str(node))
+    """Extract readable text without splitting inline tags like <code>."""
+    parts: list[str] = []
+
+    def _walk(node: Tag) -> None:
+        for child in node.children:
+            if isinstance(child, Tag):
+                is_break = child.name in _INLINE_BREAK_TAGS
+                if is_break:
+                    parts.append(" ")
+                _walk(child)
+                if is_break:
+                    parts.append(" ")
+            elif type(child) in _INLINE_TEXT_TYPES:
+                parts.append(str(child))
+
+    _walk(tag)
     return " ".join("".join(parts).split())
 
 
