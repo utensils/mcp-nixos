@@ -7,7 +7,7 @@ from typing import Any, TypedDict
 
 import requests
 from bs4 import BeautifulSoup
-from bs4.element import Tag
+from bs4.element import NavigableString, Tag
 
 from .config import DocumentParseError
 
@@ -93,7 +93,13 @@ def _extract_heading_option_name(node: Tag) -> str:
 
 def _extract_inline_text(tag: Tag) -> str:
     """Extract readable inline text from a paragraph without splitting around <code>."""
-    return " ".join(tag.get_text("").replace("\xa0", " ").split())
+    parts = []
+    for node in tag.descendants:
+        if isinstance(node, Tag) and node.name in {"br", "p"}:
+            parts.append(" ")
+        elif type(node) is NavigableString:
+            parts.append(str(node))
+    return " ".join("".join(parts).split())
 
 
 def _extract_code_block_text(tag: Tag) -> str:
