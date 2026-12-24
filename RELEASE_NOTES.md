@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.1](https://github.com/utensils/mcp-nixos/compare/v3.2.0...v3.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* harden block boundaries and CDATA handling in inline text extraction ([#237](https://github.com/utensils/mcp-nixos/issues/237)) ([ec266c0](https://github.com/utensils/mcp-nixos/commit/ec266c046fb934da7bf6e4c02700dd38c228ce2b))
+* preserve word boundaries at line breaks in option descriptions ([#235](https://github.com/utensils/mcp-nixos/issues/235)) ([be787c9](https://github.com/utensils/mcp-nixos/commit/be787c9d96c60f021dd63f38068f3895e78263b9))
+
 ## [3.2.0](https://github.com/utensils/mcp-nixos/compare/v3.1.2...v3.2.0) (2026-12-19)
 
 
