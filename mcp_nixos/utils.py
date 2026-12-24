@@ -8,8 +8,29 @@ from typing import Any, TypedDict
 import requests
 from bs4 import BeautifulSoup
 from bs4.element import CData, NavigableString, PageElement, Tag
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from .config import DocumentParseError
+
+# One session for all requests: it reuses connections and retries a temporary 502, 503 or 504.
+# read=False: a slow answer is not retried and stays a Timeout (read=0 would raise ConnectionError).
+# raise_on_status=False: callers get the last response, so their raise_for_status() still decides.
+# respect_retry_after_header=False: a long Retry-After must not hold up a worker thread.
+HTTP = requests.Session()
+_adapter = HTTPAdapter(
+    max_retries=Retry(
+        total=2,
+        read=False,
+        backoff_factor=0.3,
+        status_forcelist=(502, 503, 504),
+        allowed_methods=None,
+        raise_on_status=False,
+        respect_retry_after_header=False,
+    )
+)
+HTTP.mount("https://", _adapter)
+HTTP.mount("http://", _adapter)
 
 
 def strip_html(html: str | None) -> str:
@@ -264,7 +285,7 @@ def _parse_home_manager_mdbook(soup: BeautifulSoup, query: str, prefix: str, lim
 
 def parse_html_options(url: str, query: str = "", prefix: str = "", limit: int | None = 100) -> list[dict[str, str]]:
     try:
-        resp = requests.get(url, timeout=30)
+        resp = HTTP.get(url, timeout=30)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.content, "html.parser")
 

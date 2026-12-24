@@ -8,7 +8,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from ..config import WIKI_API
-from ..utils import error
+from ..utils import HTTP, error
 
 # Language codes used by MediaWiki's Translate extension for `/<lang>` subpages
 # (e.g. `Flakes/zh`, `Flakes/fr`, `Flakes/en`). Filtering these out prevents a
@@ -150,7 +150,7 @@ def _search_wiki(query: str, limit: int) -> str:
             "format": "json",
             "utf8": "1",
         }
-        resp = requests.get(WIKI_API, params=params, timeout=15)
+        resp = HTTP.get(WIKI_API, params=params, timeout=15)
         resp.raise_for_status()
         data = resp.json()
 
@@ -247,7 +247,7 @@ def _info_wiki(title: str) -> str:
             "disableeditsection": "1",
             "format": "json",
         }
-        resp = requests.get(WIKI_API, params=params, timeout=15)
+        resp = HTTP.get(WIKI_API, params=params, timeout=15)
         resp.raise_for_status()
         data = resp.json()
 

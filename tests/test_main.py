@@ -1,11 +1,17 @@
 """Tests for the main entry point in server module."""
 
 import os
+import threading
+import time
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from inspect import signature
 from unittest.mock import patch
 
 import pytest
+import requests
 from mcp_nixos.server import env_bool, main, mcp
+from mcp_nixos.utils import HTTP
 
 
 class TestMainModule:
@@ -161,3 +167,74 @@ class TestMainTransport:
         with patch.dict(os.environ, {"MCP_NIXOS_TRANSPORT": "http", "MCP_NIXOS_PATH": path}):
             with pytest.raises(SystemExit, match="1"):
                 main()
+
+
+@contextmanager
+def _local_server(respond):
+    """Serve GET and POST with `respond(handler, request_number)`; yield the URL and the requests seen."""
+    seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            seen.append(self.command)
+            respond(self, len(seen))
+
+        do_POST = do_GET
+
+        def log_message(self, format, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/", seen
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_http_session_retries(method):
+    """A 503 is retried at once, whatever Retry-After asks for."""
+
+    def respond(handler, number):
+        handler.send_response(503 if number == 1 else 200)
+        handler.send_header("Retry-After", "30")
+        handler.send_header("Content-Length", "0")
+        handler.end_headers()
+
+    with _local_server(respond) as (url, seen):
+        started = time.monotonic()
+        assert HTTP.request(method, url, timeout=5).status_code == 200
+        assert time.monotonic() - started < 10
+    assert seen == [method, method]
+
+
+@pytest.mark.unit
+def test_http_session_returns_the_last_server_error():
+    """When every attempt fails, callers still get the response for raise_for_status()."""
+
+    def respond(handler, _number):
+        handler.send_response(503)
+        handler.send_header("Content-Length", "0")
+        handler.end_headers()
+
+    with _local_server(respond) as (url, seen):
+        with pytest.raises(requests.HTTPError):
+            HTTP.get(url, timeout=5).raise_for_status()
+    assert len(seen) == 3
+
+
+@pytest.mark.unit
+def test_http_session_no_read_retry():
+    """A slow answer is one request and stays a Timeout."""
+    done = threading.Event()
+    with _local_server(lambda _handler, _number: done.wait(10)) as (url, seen):
+        try:
+            with pytest.raises(requests.Timeout):
+                HTTP.get(url, timeout=0.3)
+        finally:
+            done.set()
+    assert len(seen) == 1
