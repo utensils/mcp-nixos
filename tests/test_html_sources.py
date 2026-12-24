@@ -14,7 +14,7 @@ from mcp_nixos.sources.base import (
     _search_html_options,
     _stats_html_options,
 )
-from mcp_nixos.utils import score_option_match
+from mcp_nixos.utils import _extract_option_fields, score_option_match
 
 # The GH #190 scenario: alphabetically-earlier substring matches used to crowd
 # out the programs.git.* namespace for the query "git".
@@ -263,6 +263,17 @@ class TestDocbookTypeParsing:
       </dd>
     </dl></body></html>
     """
+
+    def test_breaks_separate_words_but_inline_code_keeps_punctuation(self):
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(
+            "<p>Enable<br/>logging with <code>foo</code>.</p>"
+            "<dl><dt>Details</dt><dd><p>First</p><p>Second</p></dd></dl>",
+            "html.parser",
+        )
+        fields = _extract_option_fields(soup.find_all(["p", "dl"], recursive=False))
+        assert fields["description"] == "Enable logging with foo.\n\n- Details: First Second"
 
     def test_type_is_extracted_from_docbook_paragraph(self):
         from unittest.mock import Mock
