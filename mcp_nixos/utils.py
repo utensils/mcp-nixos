@@ -25,7 +25,8 @@ class _Retry(Retry):
         # Not on the last attempt: that response goes to the caller unread.
         if response is not None and self.total:
             with suppress(ProtocolError):  # a cut-off body is still retried
-                response.read(decode_content=False)
+                while response.read(65536, decode_content=False):  # in parts: the body can be large
+                    pass
         return super().increment(method, url, response, *args, **kwargs)
 
 
