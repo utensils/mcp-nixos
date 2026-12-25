@@ -5,11 +5,13 @@ import threading
 import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
 
 import pytest
 import requests
 from mcp_nixos.utils import _ERROR_BODY_DRAIN_LIMIT, HTTP
 from requests.adapters import HTTPAdapter
+from urllib3.util import connection as urllib3_connection
 
 
 @contextmanager
@@ -158,16 +160,24 @@ def test_http_session_does_not_store_or_replay_cookies():
 
 @pytest.mark.unit
 def test_http_session_no_retry_on_connection_refused():
-    """connect=0 fails fast on unreachable endpoints instead of retrying with backoff."""
+    """connect=0 makes exactly one connection attempt on unreachable endpoints."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         unused_port = probe.getsockname()[1]
 
-    started = time.monotonic()
-    with pytest.raises(requests.ConnectionError):
-        HTTP.get(f"http://127.0.0.1:{unused_port}/", timeout=2)
-    # With connect retries enabled, backoff alone would sleep >= 0.6s.
-    assert time.monotonic() - started < 0.5
+        attempts = 0
+        real_create_connection = urllib3_connection.create_connection
+
+        def counting_create_connection(*args, **kwargs):
+            nonlocal attempts
+            attempts += 1
+            return real_create_connection(*args, **kwargs)
+
+        with patch.object(urllib3_connection, "create_connection", side_effect=counting_create_connection):
+            with pytest.raises(requests.ConnectionError):
+                HTTP.get(f"http://127.0.0.1:{unused_port}/", timeout=2)
+
+    assert attempts == 1
 
 
 @pytest.mark.unit
@@ -241,8 +251,8 @@ def test_http_session_retries_stale_keepalive_disconnect():
                 conn1.settimeout(5)
                 _read_request(conn1)
                 conn1.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\nok")
-                # Wait for the second request on the pooled socket, then close without replying.
-                conn1.recv(4096)
+                # Wait for the full second request on the pooled socket, then close cleanly (FIN) without replying.
+                _read_request(conn1)
 
             # Second connection (transparent retry): serve 200.
             conn2, _ = server.accept()
