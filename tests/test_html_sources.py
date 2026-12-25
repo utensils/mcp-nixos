@@ -281,7 +281,7 @@ class TestDocbookTypeParsing:
         from mcp_nixos.utils import parse_html_options
 
         resp = Mock(content=self.HTML.encode(), raise_for_status=Mock())
-        with patch("mcp_nixos.utils.requests.get", return_value=resp):
+        with patch("mcp_nixos.utils.HTTP.get", return_value=resp):
             options = parse_html_options("https://nix-darwin.github.io/nix-darwin/manual/index.html")
         assert options == [
             {
@@ -320,7 +320,7 @@ class TestDocbookTypeParsing:
         </dl></body></html>
         """
         resp = Mock(content=html.encode(), raise_for_status=Mock())
-        with patch("mcp_nixos.utils.requests.get", return_value=resp):
+        with patch("mcp_nixos.utils.HTTP.get", return_value=resp):
             options = parse_html_options("https://nix-darwin.github.io/nix-darwin/manual/index.html", limit=None)
 
         assert [o["name"] for o in options] == ["launchd.agents.<name>.serviceConfig.ProcessType"]
@@ -354,7 +354,7 @@ class TestDocbookTypeParsing:
         </body></html>
         """
         resp = Mock(content=html.encode(), raise_for_status=Mock())
-        with patch("mcp_nixos.utils.requests.get", return_value=resp):
+        with patch("mcp_nixos.utils.HTTP.get", return_value=resp):
             options = parse_html_options("https://nix-community.github.io/home-manager/options.xhtml", limit=None)
 
         assert options == [

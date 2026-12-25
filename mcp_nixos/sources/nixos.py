@@ -4,7 +4,7 @@ import json
 import re
 from typing import Any
 
-from ..utils import error
+from ..utils import HTTP, error
 from .base import es_query, get_channel_suggestions, get_channels
 
 # Field weights mirror the search.nixos.org frontend Elm source
@@ -476,7 +476,6 @@ def _info_nixos(name: str, info_type: str, channel: str) -> str:
 
 def _stats_nixos(channel: str) -> str:
     """Get NixOS package and option counts for a channel."""
-    import requests
 
     from ..config import NIXOS_API, NIXOS_AUTH
 
@@ -488,12 +487,12 @@ def _stats_nixos(channel: str) -> str:
         index = channels[channel]
         url = f"{NIXOS_API}/{index}/_count"
         try:
-            pkg_resp = requests.post(url, json={"query": {"term": {"type": "package"}}}, auth=NIXOS_AUTH, timeout=10)
+            pkg_resp = HTTP.post(url, json={"query": {"term": {"type": "package"}}}, auth=NIXOS_AUTH, timeout=10)
             pkg_count = pkg_resp.json().get("count", 0)
         except Exception:
             pkg_count = 0
         try:
-            opt_resp = requests.post(url, json={"query": {"term": {"type": "option"}}}, auth=NIXOS_AUTH, timeout=10)
+            opt_resp = HTTP.post(url, json={"query": {"term": {"type": "option"}}}, auth=NIXOS_AUTH, timeout=10)
             opt_count = opt_resp.json().get("count", 0)
         except Exception:
             opt_count = 0
