@@ -486,19 +486,20 @@ def _stats_nixos(channel: str) -> str:
     try:
         index = channels[channel]
         url = f"{NIXOS_API}/{index}/_count"
-        try:
-            pkg_resp = HTTP.post(url, json={"query": {"term": {"type": "package"}}}, auth=NIXOS_AUTH, timeout=10)
-            pkg_count = pkg_resp.json().get("count", 0)
-        except Exception:
-            pkg_count = 0
-        try:
-            opt_resp = HTTP.post(url, json={"query": {"term": {"type": "option"}}}, auth=NIXOS_AUTH, timeout=10)
-            opt_count = opt_resp.json().get("count", 0)
-        except Exception:
-            opt_count = 0
 
-        if pkg_count == 0 and opt_count == 0:
+        def count(doc_type: str) -> int | None:
+            try:
+                resp = HTTP.post(url, json={"query": {"term": {"type": doc_type}}}, auth=NIXOS_AUTH, timeout=10)
+                resp.raise_for_status()
+                return int(resp.json()["count"])
+            except Exception:
+                return None
+
+        pkg_count, opt_count = count("package"), count("option")
+        if pkg_count is None and opt_count is None:
             return error("Failed to retrieve statistics")
-        return f"NixOS Statistics ({channel}):\n* Packages: {pkg_count:,}\n* Options: {opt_count:,}"
+        packages = "unavailable" if pkg_count is None else f"{pkg_count:,}"
+        options = "unavailable" if opt_count is None else f"{opt_count:,}"
+        return f"NixOS Statistics ({channel}):\n* Packages: {packages}\n* Options: {options}"
     except Exception as e:
         return error(str(e))
