@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.2](https://github.com/utensils/mcp-nixos/compare/v3.2.1...v3.2.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* harden shared HTTP session cookie policy, connect bounds, drain cap, and keep-alive retries ([#240](https://github.com/utensils/mcp-nixos/issues/240)) ([e628229](https://github.com/utensils/mcp-nixos/commit/e62822950d44b99492b70fcdda58393d2dcf4c7d))
+* retry transient server errors with a shared HTTP session ([#238](https://github.com/utensils/mcp-nixos/issues/238)) ([823461f](https://github.com/utensils/mcp-nixos/commit/823461f4910a8dd3fe226efae68dcc773abf2d5d))
+
 ## [3.2.1](https://github.com/utensils/mcp-nixos/compare/v3.2.0...v3.2.1) (2026-12-24)
 
 
