@@ -2,6 +2,7 @@
 
 import os
 import re
+from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any, TypedDict
 
@@ -9,9 +10,24 @@ import requests
 from bs4 import BeautifulSoup
 from bs4.element import CData, NavigableString, PageElement, Tag
 from requests.adapters import HTTPAdapter
+from urllib3.exceptions import ProtocolError
 from urllib3.util.retry import Retry
 
 from .config import DocumentParseError
+
+
+class _Retry(Retry):
+    """urllib3 drops a timeout in the body of a 502, 503 or 504 and retries. Read the body here so it is raised."""
+
+    def increment(
+        self, method: str | None = None, url: str | None = None, response: Any = None, *args: Any, **kwargs: Any
+    ) -> Retry:
+        # Not on the last attempt: that response goes to the caller unread.
+        if response is not None and self.total:
+            with suppress(ProtocolError):  # a cut-off body is still retried
+                response.read(decode_content=False)
+        return super().increment(method, url, response, *args, **kwargs)
+
 
 # One session for all requests: it reuses connections and retries a temporary 502, 503 or 504.
 # read=False: a slow answer is not retried and stays a Timeout (read=0 would raise ConnectionError).
@@ -19,7 +35,7 @@ from .config import DocumentParseError
 # respect_retry_after_header=False: a long Retry-After must not hold up a worker thread.
 HTTP = requests.Session()
 _adapter = HTTPAdapter(
-    max_retries=Retry(
+    max_retries=_Retry(
         total=2,
         read=False,
         backoff_factor=0.3,

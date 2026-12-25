@@ -228,6 +228,43 @@ def test_http_session_returns_the_last_server_error():
 
 
 @pytest.mark.unit
+def test_http_session_no_retry_when_an_error_stalls():
+    """A 503 that stops halfway through its body is one request and stays a Timeout."""
+    done = threading.Event()
+
+    def respond(handler, _number):
+        handler.send_response(503)
+        handler.send_header("Content-Length", "10")
+        handler.end_headers()
+        handler.wfile.write(b"half")
+        done.wait(10)
+
+    with _local_server(respond) as (url, seen):
+        try:
+            with pytest.raises(requests.Timeout):
+                HTTP.get(url, timeout=0.3)
+        finally:
+            done.set()
+    assert len(seen) == 1
+
+
+@pytest.mark.unit
+def test_http_session_retries_a_cut_off_error():
+    """A 503 whose connection closes halfway through its body is still retried."""
+
+    def respond(handler, number):
+        handler.send_response(503 if number == 1 else 200)
+        handler.send_header("Content-Length", "10" if number == 1 else "0")
+        handler.end_headers()
+        if number == 1:
+            handler.wfile.write(b"half")
+
+    with _local_server(respond) as (url, seen):
+        assert HTTP.get(url, timeout=5).status_code == 200
+    assert len(seen) == 2
+
+
+@pytest.mark.unit
 def test_http_session_no_read_retry():
     """A slow answer is one request and stays a Timeout."""
     done = threading.Event()
