@@ -2,6 +2,7 @@
 
 import json
 import re
+from html import unescape
 from typing import Any
 
 from ..utils import HTTP, error
@@ -26,6 +27,15 @@ _OPTION_SEARCH_FIELDS: list[tuple[str, float]] = [
     ("option_name", 6.0),
     ("option_description", 1.0),
 ]
+
+
+def _option_text(value: str | None) -> str:
+    """Convert a ``<rendered-html>`` option field to plain text; other values are already plain."""
+    if not value or "<rendered-html>" not in value:
+        return value or ""
+    # Unescape last, so that an escaped "&lt;name&gt;" is not removed as a tag.
+    return unescape(re.sub(r"<[^>]+>", "", value)).strip()
+
 
 # Fields the phrase clause scores over for multi-word queries (upstream `phraseFields`).
 _PACKAGE_PHRASE_FIELDS = ["package_description^3", "package_longDescription^1"]
@@ -321,10 +331,7 @@ def _search_nixos(query: str, search_type: str, limit: int, channel: str) -> str
             elif search_type == "options":
                 name = src.get("option_name", "")
                 opt_type = src.get("option_type", "")
-                desc = src.get("option_description", "")
-                if desc and "<rendered-html>" in desc:
-                    desc = desc.replace("<rendered-html>", "").replace("</rendered-html>", "")
-                    desc = re.sub(r"<[^>]+>", "", desc).strip()
+                desc = _option_text(src.get("option_description", ""))
                 results.append(f"* {name}")
                 if opt_type:
                     results.append(f"  Type: {opt_type}")
@@ -457,16 +464,13 @@ def _info_nixos(name: str, info_type: str, channel: str) -> str:
             opt_type = src.get("option_type", "")
             if opt_type:
                 info.append(f"Type: {opt_type}")
-            desc = src.get("option_description", "")
+            desc = _option_text(src.get("option_description", ""))
             if desc:
-                if "<rendered-html>" in desc:
-                    desc = desc.replace("<rendered-html>", "").replace("</rendered-html>", "")
-                    desc = re.sub(r"<[^>]+>", "", desc).strip()
                 info.append(f"Description: {desc}")
-            default = src.get("option_default", "")
+            default = _option_text(src.get("option_default", ""))
             if default:
                 info.append(f"Default: {default}")
-            example = src.get("option_example", "")
+            example = _option_text(src.get("option_example", ""))
             if example:
                 info.append(f"Example: {example}")
             return "\n".join(info)

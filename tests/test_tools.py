@@ -2036,3 +2036,47 @@ class TestNixVersionsEnhanced:
 
         result = await nix_versions_fn(package="hello")
         assert "Linux and macOS" in result
+
+
+class TestRenderedHtmlOptionFields:
+    """Option fields stored as ``<rendered-html>`` are returned as plain text."""
+
+    OPTION = {
+        "option_name": "services.agents.<name>.hooksPath",
+        "option_type": "absolute path",
+        "option_description": (
+            "<rendered-html><p>Consider using <code>services.agents.&lt;name&gt;.hooks</code>\n"
+            "instead &amp; run <code>ssh-keygen -N &quot;&quot;</code>.</p>\n</rendered-html>"
+        ),
+        "option_default": (
+            '<rendered-html><p>generated from <code class="interpreted-text"\n'
+            'role="option">services.agents.&lt;name&gt;.hooks</code></p>\n</rendered-html>'
+        ),
+        "option_example": "<nixpkgs> &amp; more",
+    }
+    DESCRIPTION = 'Consider using services.agents.<name>.hooks\ninstead & run ssh-keygen -N "".'
+
+    @patch("mcp_nixos.sources.nixos.es_query")
+    @patch("mcp_nixos.sources.nixos.get_channels")
+    def test_info(self, mock_channels, mock_es):
+        from mcp_nixos.sources.nixos import _info_nixos
+
+        mock_channels.return_value = {"unstable": "nixos-unstable"}
+        mock_es.return_value = [{"_source": self.OPTION}]
+
+        result = _info_nixos("services.agents.<name>.hooksPath", "option", "unstable")
+
+        assert f"Description: {self.DESCRIPTION}\n" in result
+        assert "Default: generated from services.agents.<name>.hooks\n" in result
+        # Not rendered HTML, so it must stay exactly as it is.
+        assert result.endswith("Example: <nixpkgs> &amp; more")
+
+    @patch("mcp_nixos.sources.nixos.es_query")
+    @patch("mcp_nixos.sources.nixos.get_channels")
+    def test_search(self, mock_channels, mock_es):
+        from mcp_nixos.sources.nixos import _search_nixos
+
+        mock_channels.return_value = {"unstable": "nixos-unstable"}
+        mock_es.return_value = [{"_source": self.OPTION}]
+
+        assert f"  {self.DESCRIPTION}" in _search_nixos("hooksPath", "options", 5, "unstable")
