@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.4](https://github.com/utensils/mcp-nixos/compare/v3.2.3...v3.2.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* accept trailing dots when browsing Home Manager and nix-darwin options ([#246](https://github.com/utensils/mcp-nixos/issues/246)) ([fb665b4](https://github.com/utensils/mcp-nixos/commit/fb665b4db8787b659e3e1e49e2dd737eae1b13cf))
+
 ## [3.2.3](https://github.com/utensils/mcp-nixos/compare/v3.2.2...v3.2.3) (2026-12-31)
 
 
