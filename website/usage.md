@@ -274,7 +274,7 @@ nix(action="browse", query="system.defaults", source="darwin")
 nix(action="info", query="programs.nvf.settings.vim.languages.nix.enable", source="nvf")
 nix(action="info", query="lib.attrsets.mapAttrs", source="noogle")
 nix(action="search", query="packaging tutorial", source="nix-dev")
-nix(action="info", query="python", source="nixhub")   # license, homepage, store paths
+nix(action="info", query="python", source="nixhub")  # license, homepage, store paths
 nix(action="cache", query="python", version="3.12.0", system="x86_64-linux")
 nix(action="stats", channel="stable")
 
@@ -292,6 +292,18 @@ Historical versions with nixpkgs commit hashes, attribute paths, platforms, and 
 nix_versions(package="python", limit=5)
 nix_versions(package="nodejs", version="20.0.0")
 ```
+
+## Bundled Agent Skills {#agent-skills}
+
+On FastMCP >= 4.2 (included in the Nix flake, Docker images, and PyPI installs with current FastMCP), MCP-NixOS exposes three scoped Agent Skills via the MCP skills extension (`io.modelcontextprotocol/skills` / SEP-2640):
+
+| Skill | When clients use it |
+|-------|---------------------|
+| `mcp-nixos` | Multi-step Nix research and routing (binary-to-package lookup, channels, Noogle, FlakeHub, Wiki, nix.dev, local flake inputs, `/nix/store`) without falling back to `nix search` or `nix eval` |
+| `nixos-option-verification` | Verifying current, non-deprecated option paths, types, and defaults before editing NixOS, Home Manager, nix-darwin, Nixvim, or NVF modules |
+| `nix-version-pinning` | Finding exact or historical package versions via `nix_versions` and checking binary cache availability on `cache.nixos.org` |
+
+Compatible MCP clients (such as Claude Code) discover these automatically over MCP — no extra configuration required. Older FastMCP 4.0/4.1 installs degrade gracefully and continue serving both tools.
 
 ## Environment Variables {#environment-variables}
 

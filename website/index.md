@@ -25,7 +25,7 @@ hero:
 features:
   - icon: 📦
     title: NixOS Packages & Options
-    details: Search and inspect 130K+ packages and 23K+ system options. Stop guessing attribute names at 2am.
+    details: Search and inspect 150K+ packages and 26K+ system options. Stop guessing attribute names at 2am.
   - icon: 🏠
     title: Home Manager
     details: 5K+ user-level options for dotfile enthusiasts who have opinions about everything.
@@ -37,7 +37,7 @@ features:
     details: Search community flakes on search.nixos.org and the FlakeHub registry by Determinate Systems.
   - icon: 🧠
     title: Noogle + Neovim Modules
-    details: 2K+ Nix functions with type signatures, 18K+ Nixvim options, and 2.4K+ NVF options. Because writing Nix is already hard enough.
+    details: 2K+ Nix functions with type signatures, 18K+ Nixvim options, and 2.6K+ NVF options. Because writing Nix is already hard enough.
   - icon: ⏱️
     title: Package Version History
     details: Historical versions with nixpkgs commit hashes via NixHub.io. Find that one Ruby version from 2019 you're pretending to still support.
@@ -56,11 +56,15 @@ features:
   - icon: 🔌
     title: STDIO or HTTP
     details: Works with any MCP client. Run it locally over STDIO or host it as a remote server over HTTP.
+  - icon: 🎯
+    title: Bundled Agent Skills
+    details: Ships three MCP Agent Skills (SEP-2640) so compatible clients verify options, route lookups, and pin versions automatically.
 ---
 
 <div style="text-align: center; margin-top: 3rem;">
   <a href="https://github.com/utensils/mcp-nixos/releases/latest" class="pill" target="_blank" rel="noopener">Latest release ↗</a>
   <span class="pill">2 MCP tools</span>
+  <span class="pill">3 bundled skills</span>
   <span class="pill">Plain text responses</span>
   <span class="pill">MIT</span>
 </div>
@@ -89,13 +93,15 @@ MCP-NixOS exposes **two** (yes, two) MCP tools to your AI assistant:
 - **`nix`** — one unified query tool for search, info, stats, option browsing, channels, flake inputs, `/nix/store` reads, and binary cache lookups across every source below.
 - **`nix_versions`** — package version history with nixpkgs commit hashes via NixHub.io.
 
-All responses come back as **plain text**, because your LLM does not want to parse XML any more than you do.
+All responses come back as **plain text**, because your LLM does not want to parse XML any more than you do. On FastMCP 4.2+, the server also exposes three **bundled Agent Skills** ([SEP-2640](/usage#agent-skills)) that teach compatible clients when and how to use them.
 
 ## Sources Under the Hood
 
 <div class="vp-raw" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-top: 1.5rem;">
 
 - **[search.nixos.org](https://search.nixos.org)** — Official package & option index
+- **[Home Manager](https://nix-community.github.io/home-manager/options.xhtml)** — User module option catalogue
+- **[nix-darwin](https://nix-darwin.github.io/nix-darwin/manual/index.html)** — macOS module option manual
 - **[NixHub.io](https://www.nixhub.io)** — Versions, store paths, license metadata
 - **[cache.nixos.org](https://cache.nixos.org)** — Binary cache status
 - **[FlakeHub](https://flakehub.com)** — Determinate Systems flake registry
