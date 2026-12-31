@@ -84,6 +84,7 @@ export default defineConfig({
         {
           text: 'Reference',
           items: [
+            { text: 'Bundled Agent Skills', link: '/usage#agent-skills' },
             { text: 'Environment Variables', link: '/usage#environment-variables' },
           ],
         },

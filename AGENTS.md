@@ -18,7 +18,7 @@ It exposes two tools:
 | `mcp_nixos/server.py` | Tool definitions, routing, `main()` entry point, transport setup |
 | `mcp_nixos/config.py` | API URLs, limits, `KNOWN_SOURCES` |
 | `mcp_nixos/caches.py` | Process-local caches (channels, HTML options, Nixvim, NVF, Noogle, nix.dev) |
-| `mcp_nixos/utils.py` | HTML parsing, formatting, `_validate_store_path` |
+| `mcp_nixos/utils.py` | Shared stateless HTTP session (`HTTP`), HTML parsing, formatting, `_validate_store_path` |
 | `mcp_nixos/sources/` | One module per source (see below) |
 | `mcp_nixos/skills/` | Bundled Agent Skills exposed over MCP (`io.modelcontextprotocol/skills` / SEP-2640) on FastMCP >= 4.2 |
 | `tests/` | pytest; markers in `pyproject.toml` and `tests/conftest.py` |
@@ -47,7 +47,7 @@ It exposes two tools:
 ## Rules
 
 - **Plain text output only.** Tool responses are formatted for LLMs; never return raw JSON or XML.
-- **Async everywhere.** Tools are async; wrap blocking HTTP (`requests`) and file I/O in `asyncio.to_thread()`.
+- **Async everywhere.** Tools are async; wrap blocking HTTP (`utils.HTTP`) and file I/O in `asyncio.to_thread()`.
 - **No persistent state.** Catalogue sources are cached in process memory only; everything else hits live APIs.
 - **Store paths must stay in `/nix/store/`.** Validate with `_validate_store_path`.
 - **Never bypass linting.** No `# noqa`, `# type: ignore`, or similar. Fix the code, or change the ruff/mypy config in `pyproject.toml`.

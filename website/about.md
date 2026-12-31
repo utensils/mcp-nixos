@@ -33,8 +33,12 @@ discovered channels are cached in memory for the life of the process.
 - **Two tools** — `nix` routes search / info / stats / browse / channels / flake-inputs /
   cache / store across the sources; `nix_versions` serves version history from NixHub.io.
   See [the tools](/usage#the-tools).
+- **Bundled Agent Skills** — exposes three scoped Agent Skills over MCP (`io.modelcontextprotocol/skills` /
+  SEP-2640 on FastMCP >= 4.2) so compatible clients verify options, pin versions, and route Nix
+  lookups reliably. See [Bundled Agent Skills](/usage#agent-skills).
 - **One module per source** under `mcp_nixos/sources/`: Elasticsearch for search.nixos.org,
-  HTML parsers for Home Manager, nix-darwin, and NVF docs, JSON APIs and doc indexes for the rest.
+  HTML parsers for Home Manager, nix-darwin, and NVF docs, JSON APIs and doc indexes for the rest,
+  backed by a shared stateless HTTP session with connection pooling and transient-error retries.
 - **Plain-text output** — responses are formatted for LLMs, not as JSON or XML.
 
 ## What is Model Context Protocol? {#what-is-model-context-protocol}
