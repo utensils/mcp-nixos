@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.2.3](https://github.com/utensils/mcp-nixos/compare/v3.2.2...v3.2.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* harden stats count validation and rendered-html placeholder handling ([#244](https://github.com/utensils/mcp-nixos/issues/244)) ([2a5a817](https://github.com/utensils/mcp-nixos/commit/2a5a8178b409a91c7835ad437ea506a4e755cda6))
+* **nixos:** return rendered-html option fields as plain text ([#242](https://github.com/utensils/mcp-nixos/issues/242)) ([893680b](https://github.com/utensils/mcp-nixos/commit/893680bf0c8c2089418961bfed932357ab4d4951))
+* show unavailable for a failed stats count ([#241](https://github.com/utensils/mcp-nixos/issues/241)) ([5c24a2a](https://github.com/utensils/mcp-nixos/commit/5c24a2ab60375112c34a40f738dd301bf3220398))
+
 ## [3.2.2](https://github.com/utensils/mcp-nixos/compare/v3.2.1...v3.2.2) (2026-12-25)
 
 
