@@ -99,7 +99,10 @@ def _option_matches(name: str, query: str, prefix: str) -> bool:
     """Return whether an option name matches the requested filters."""
     if query and query.lower() not in name.lower():
         return False
-    return not prefix or name.startswith(prefix + ".") or name == prefix
+    if not prefix or name == prefix:
+        return True
+    prefix_dot = prefix if prefix.endswith(".") else prefix + "."
+    return name.startswith(prefix_dot)
 
 
 def score_option_match(name: str, description: str, query: str) -> int:

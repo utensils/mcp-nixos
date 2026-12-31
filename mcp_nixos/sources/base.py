@@ -13,7 +13,7 @@ from ..config import (
     NIXOS_AUTH,
     APIError,
 )
-from ..utils import HTTP, error, score_option_match
+from ..utils import HTTP, _option_matches, error, score_option_match
 
 # Match the 40-char hex commit appended to unstable ES indices,
 # e.g. `nixos-46-unstable-b12141ef619e0a9c1c84dc8c684040326f27cdcc`.
@@ -356,7 +356,7 @@ def _browse_options(source: str, prefix: str) -> str:
     try:
         options = cache.get_options()
         if prefix:
-            matches = [opt for opt in options if opt["name"] == prefix or opt["name"].startswith(prefix + ".")]
+            matches = [opt for opt in options if _option_matches(opt["name"], query="", prefix=prefix)]
             if not matches:
                 return f"No {source_name} options found with prefix '{prefix}'"
             results = [f"{source_name} options with prefix '{prefix}' ({len(matches):,} found):\n"]
