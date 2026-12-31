@@ -203,6 +203,15 @@ class TestBrowseOptionsCached:
         assert "* programs.git.enable" in result
         assert "* programs.git.userName" in result
 
+    @pytest.mark.parametrize(("source", "cache"), [("home-manager", home_manager_cache), ("darwin", darwin_cache)])
+    def test_browse_prefix_with_trailing_dot(self, source, cache):
+        options = [*GIT_OPTIONS, {"name": "programs.gitui.enable", "description": "", "type": "boolean"}]
+        with patch.object(cache, "get_options", return_value=options):
+            result = _browse_options(source, "programs.git.")
+        assert "* programs.git.enable" in result
+        assert "* programs.git.userName" in result
+        assert "programs.gitui" not in result
+
     def test_browse_categories(self):
         with patch.object(darwin_cache, "get_options", return_value=list(GIT_OPTIONS)):
             result = _browse_options("darwin", "")
@@ -275,14 +284,15 @@ class TestDocbookTypeParsing:
         fields = _extract_option_fields(soup.find_all(["p", "dl"], recursive=False))
         assert fields["description"] == "Enable logging with foo.\n\n- Details: First Second"
 
-    def test_type_is_extracted_from_docbook_paragraph(self):
+    @pytest.mark.parametrize("prefix", ["", "system.defaults.dock."])
+    def test_type_is_extracted_from_docbook_paragraph(self, prefix):
         from unittest.mock import Mock
 
         from mcp_nixos.utils import parse_html_options
 
         resp = Mock(content=self.HTML.encode(), raise_for_status=Mock())
         with patch("mcp_nixos.utils.HTTP.get", return_value=resp):
-            options = parse_html_options("https://nix-darwin.github.io/nix-darwin/manual/index.html")
+            options = parse_html_options("https://nix-darwin.github.io/nix-darwin/manual/index.html", prefix=prefix)
         assert options == [
             {
                 "name": "system.defaults.dock.autohide",
