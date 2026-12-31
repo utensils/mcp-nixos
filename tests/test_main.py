@@ -2,10 +2,12 @@
 
 import os
 from inspect import signature
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from mcp_nixos.server import env_bool, main, mcp
+from mcp_nixos.sources.nixos import _stats_nixos
 
 
 class TestMainModule:
@@ -161,3 +163,32 @@ class TestMainTransport:
         with patch.dict(os.environ, {"MCP_NIXOS_TRANSPORT": "http", "MCP_NIXOS_PATH": path}):
             with pytest.raises(SystemExit, match="1"):
                 main()
+
+
+def _count_response(count: object = None, status: int = 200) -> MagicMock:
+    response = MagicMock()
+    response.json.return_value = {} if count is None else {"count": count}
+    if status >= 400:
+        response.raise_for_status.side_effect = requests.HTTPError(str(status))
+    return response
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("packages", "options", "expected"),
+    [
+        (_count_response(1234), _count_response(99, status=500), ["Packages: 1,234", "Options: unavailable"]),
+        (requests.Timeout("slow"), _count_response(56), ["Packages: unavailable", "Options: 56"]),
+        (_count_response(1234), _count_response(), ["Packages: 1,234", "Options: unavailable"]),
+        (_count_response(1234), _count_response(0), ["Packages: 1,234", "Options: 0"]),
+        (_count_response(status=503), _count_response(status=503), ["Failed to retrieve statistics"]),
+    ],
+)
+def test_stats_nixos_reports_failed_count_as_unavailable(packages, options, expected):
+    with (
+        patch("mcp_nixos.sources.nixos.get_channels", return_value={"unstable": "index"}),
+        patch("mcp_nixos.sources.nixos.HTTP.post", side_effect=[packages, options]),
+    ):
+        result = _stats_nixos("unstable")
+    for text in expected:
+        assert text in result
