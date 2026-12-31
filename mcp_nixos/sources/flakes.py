@@ -141,7 +141,11 @@ def _stats_flakes() -> str:
                 auth=NIXOS_AUTH,
                 timeout=10,
             )
-            total_packages = resp.json().get("count", 0)
+            resp.raise_for_status()
+            raw = resp.json()["count"]
+            if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+                return error("Flake indices not found")
+            total_packages = raw
         except Exception:
             return error("Flake indices not found")
 

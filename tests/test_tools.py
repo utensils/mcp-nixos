@@ -2038,6 +2038,7 @@ class TestNixVersionsEnhanced:
         assert "Linux and macOS" in result
 
 
+@pytest.mark.unit
 class TestRenderedHtmlOptionFields:
     """Option fields stored as ``<rendered-html>`` are returned as plain text."""
 
@@ -2080,3 +2081,100 @@ class TestRenderedHtmlOptionFields:
         mock_es.return_value = [{"_source": self.OPTION}]
 
         assert f"  {self.DESCRIPTION}" in _search_nixos("hooksPath", "options", 5, "unstable")
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            (
+                "<rendered-html><p>See <code>services.bacula-fd.director.<name>.tls.require</code>."
+                "</p></rendered-html>",
+                "See services.bacula-fd.director.<name>.tls.require.",
+            ),
+            (
+                "<rendered-html><p><generated from config.power.ups.upsmon.monitor></p></rendered-html>",
+                "<generated from config.power.ups.upsmon.monitor>",
+            ),
+            (
+                "<rendered-html><p>Enable<br/>logging</p>\n<ul>\n<li>First</li>\n<li>Second</li>\n</ul></rendered-html>",
+                "Enable logging\n\n- First\n- Second",
+            ),
+            (None, ""),
+            (True, "True"),
+            (42, "42"),
+        ],
+    )
+    def test_option_text_preserves_placeholders_lists_and_non_strings(self, raw, expected):
+        from mcp_nixos.sources.nixos import _option_text
+
+        assert _option_text(raw) == expected
+
+
+def _count_response(count: object = None, status: int = 200) -> Mock:
+    import requests
+
+    response = Mock()
+    response.json.return_value = {} if count is None else {"count": count}
+    if status >= 400:
+        response.raise_for_status.side_effect = requests.HTTPError(str(status))
+    return response
+
+
+@pytest.mark.unit
+class TestStatsCountHandling:
+    """Stats endpoints validate HTTP status and non-negative integer counts."""
+
+    @pytest.mark.parametrize(
+        ("packages", "options", "expected"),
+        [
+            (_count_response(1234), _count_response(99, status=500), ["Packages: 1,234", "Options: unavailable"]),
+            (_count_response(1234), _count_response(), ["Packages: 1,234", "Options: unavailable"]),
+            (_count_response(1234), _count_response(True), ["Packages: 1,234", "Options: unavailable"]),
+            (_count_response(1234), _count_response(-1), ["Packages: 1,234", "Options: unavailable"]),
+            (_count_response(1234), _count_response(0), ["Packages: 1,234", "Options: 0"]),
+            (_count_response(0), _count_response(0), ["Packages: 0", "Options: 0"]),
+            (_count_response(status=503), _count_response(status=503), ["Failed to retrieve statistics"]),
+        ],
+    )
+    def test_stats_nixos_count_handling(self, packages, options, expected):
+        from mcp_nixos.sources.nixos import _stats_nixos
+
+        with (
+            patch("mcp_nixos.sources.nixos.get_channels", return_value={"unstable": "index"}),
+            patch("mcp_nixos.sources.nixos.HTTP.post", side_effect=[packages, options]),
+        ):
+            result = _stats_nixos("unstable")
+        for text in expected:
+            assert text in result
+
+    def test_stats_nixos_timeout_marks_single_count_unavailable(self):
+        import requests
+        from mcp_nixos.sources.nixos import _stats_nixos
+
+        with (
+            patch("mcp_nixos.sources.nixos.get_channels", return_value={"unstable": "index"}),
+            patch("mcp_nixos.sources.nixos.HTTP.post", side_effect=[requests.Timeout("slow"), _count_response(56)]),
+        ):
+            result = _stats_nixos("unstable")
+        assert "Packages: unavailable" in result
+        assert "Options: 56" in result
+
+    @pytest.mark.parametrize(
+        ("response", "expected"),
+        [
+            (_count_response(4200), "Available packages: 4,200"),
+            (_count_response(0), "Available packages: 0"),
+            (_count_response(99, status=404), "Flake indices not found"),
+            (_count_response(), "Flake indices not found"),
+            (_count_response(True), "Flake indices not found"),
+            (_count_response(-5), "Flake indices not found"),
+        ],
+    )
+    def test_stats_flakes_count_handling(self, response, expected):
+        from mcp_nixos.sources.flakes import _stats_flakes
+
+        with (
+            patch("mcp_nixos.sources.flakes.channel_cache.get_flake_index", return_value="latest-flake-index"),
+            patch("mcp_nixos.sources.flakes.HTTP.post", return_value=response),
+        ):
+            result = _stats_flakes()
+        assert expected in result
