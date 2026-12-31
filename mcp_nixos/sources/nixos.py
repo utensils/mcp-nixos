@@ -29,12 +29,30 @@ _OPTION_SEARCH_FIELDS: list[tuple[str, float]] = [
 ]
 
 
-def _option_text(value: str | None) -> str:
-    """Convert a ``<rendered-html>`` option field to plain text; other values are already plain."""
-    if not value or "<rendered-html>" not in value:
-        return value or ""
-    # Unescape last, so that an escaped "&lt;name&gt;" is not removed as a tag.
-    return unescape(re.sub(r"<[^>]+>", "", value)).strip()
+_RENDERED_HTML_BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_RENDERED_HTML_LI_RE = re.compile(r"<li(?:\s[^>]*)?>\s*", re.IGNORECASE)
+_RENDERED_HTML_TAG_RE = re.compile(
+    r"</?(?:rendered-html|p|code|a|div|em|li|ul|ol|pre|strong|span|blockquote|"
+    r"h[1-6]|br|hr|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|caption|img|sup|sub|"
+    r"del|ins|kbd|samp|var|small|mark|abbr|cite|q|s|u|b|i|figure|figcaption|"
+    r"details|summary|section|article|aside|header|footer|nav|main|"
+    r"option|literal|programlisting|replaceable|link|filename|command|envar|"
+    r"package|varname|citerefentry|refentrytitle|manvolnum)(?=[\s/>])[^>]*>",
+    re.IGNORECASE,
+)
+
+
+def _option_text(value: Any) -> str:
+    """Convert a ``<rendered-html>`` option field to plain text; other values are returned as-is."""
+    if not isinstance(value, str):
+        return "" if value is None else str(value)
+    if "<rendered-html>" not in value:
+        return value
+    text = _RENDERED_HTML_BR_RE.sub(" ", value)
+    text = _RENDERED_HTML_LI_RE.sub("- ", text)
+    # Strip only known HTML/DocBook tags so unescaped placeholders like "<name>" or
+    # "<generated from ...>" survive; unescape entities last so "&lt;name&gt;" stays intact.
+    return unescape(_RENDERED_HTML_TAG_RE.sub("", text)).strip()
 
 
 # Fields the phrase clause scores over for multi-word queries (upstream `phraseFields`).
@@ -495,7 +513,10 @@ def _stats_nixos(channel: str) -> str:
             try:
                 resp = HTTP.post(url, json={"query": {"term": {"type": doc_type}}}, auth=NIXOS_AUTH, timeout=10)
                 resp.raise_for_status()
-                return int(resp.json()["count"])
+                raw = resp.json()["count"]
+                if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+                    return None
+                return raw
             except Exception:
                 return None
 
