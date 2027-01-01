@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.5](https://github.com/utensils/mcp-nixos/compare/v3.2.4...v3.2.5) (2027-01-01)
+
+
+### Bug Fixes
+
+* **nix:** allow local networking in the macOS build sandbox ([#248](https://github.com/utensils/mcp-nixos/issues/248)) ([a458087](https://github.com/utensils/mcp-nixos/commit/a458087634bb9f9c18580850668642fcf4607877))
+
 ## [3.2.4](https://github.com/utensils/mcp-nixos/compare/v3.2.3...v3.2.4) (2026-12-31)
 
 
