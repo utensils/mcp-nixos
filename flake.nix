@@ -60,6 +60,9 @@
 
           pythonRelaxDeps = true;
           doCheck = true;
+          # tests/test_http.py serves on localhost, which the macOS sandbox
+          # blocks by default. No effect on other systems.
+          __darwinAllowLocalNetworking = true;
           nativeCheckInputs = with pythonPackages; [
             pytest
             pytest-asyncio
